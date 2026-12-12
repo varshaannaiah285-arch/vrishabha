@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLOODLINE — Urban Drainage Early-Warning &amp; Blockage Intelligence</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Transparency & Simulation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">FL</div>
+        <div>
+          <div class="brand-title">FLOODLINE <span class="badge badge-proto">METANOIA 2026 PROTOTYPE</span></div>
+          <div class="brand-sub">Intelligent Urban Drainage Monitoring, Blockage Detection &amp; Early-Warning</div>
+        </div>
+      </div>
+
+      <div class="sim-controls">
+        <div class="sim-pill">
+          <span class="dot-sim"></span>
+          <span>SIMULATED IOT &amp; DEMO LOCATIONS</span>
+        </div>
+        <div class="rain-pill" id="topbar-rain">Rainfall: <strong>-- mm/hr</strong></div>
+        <label class="sr-only" for="scenario-select">Simulation Scenario</label>
+        <select id="scenario-select" class="select-control" aria-label="Simulation Scenario"></select>
+        <button id="run-scenario-btn" class="btn btn-primary">Apply Scenario</button>
+      </div>
+    </header>
+
+    <!-- Prototype Honesty & Unknown-Safety Notice -->
+    <div class="notice-strip" id="methodology-banner">
+      <strong>Prototype Scope:</strong> IoT telemetry &amp; weather are simulated; risk &amp; priority scores use explainable rule-based heuristics.
+      <span class="unknown-rule">Safety Policy: Locations without active sensors or reports are classified as <strong>UNKNOWN / INSUFFICIENT EVIDENCE</strong> — never assumed safe.</span>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="overview">Command Overview</button>
+      <button class="tab" data-tab="drains">Drains &amp; Explainable Risk</button>
+      <button class="tab" data-tab="reports">Citizen Reports (Sensorless)</button>
+      <button class="tab" data-tab="maintenance">Priority &amp; Maintenance</button>
+      <button class="tab" data-tab="analytics">Analytics &amp; Simulation</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: COMMAND OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="kpi-grid" id="kpi-grid"></div>
+
+        <div class="overview-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Urban Drainage Network Map (Demo Catchment)</h2>
+                <p class="muted">Solid ring = Sensor-Based / Hybrid &bull; Amber ring = Sensorless Inference &bull; Dashed Slate = Unknown / Insufficient Evidence</p>
+              </div>
+              <span class="badge badge-sim" id="overview-scenario-badge">Scenario: --</span>
+            </div>
+            <div id="network-map" class="network-map"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Active Early-Warning Alerts</h2>
+                <p class="muted">Triggered by sensor blockage divergence, sensorless reports, or blind-spot rain exposure</p>
+              </div>
+              <span class="badge badge-danger" id="alerts-count-badge">0 Active</span>
+            </div>
+            <div id="overview-alerts" class="stack-list"></div>
+          </div>
+        </div>
+
+        <div class="overview-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Top Cleaning Priority Queue (0–100)</h2>
+                <p class="muted">Includes both confirmed hazards and blind-spot inspection priorities</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" data-goto="maintenance">Open Full Queue</button>
+            </div>
+            <div id="overview-priorities" class="stack-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Simulated IoT Telemetry Snapshot</h2>
+                <p class="muted">Water level vs. outflow rate across sensor-equipped drains</p>
+              </div>
+              <span class="badge badge-sim">SIMULATED IOT DATA</span>
+            </div>
+            <div id="overview-telemetry-chart" class="chart-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DRAINS & EXPLAINABLE RISK -->
+      <section id="tab-drains" class="tab-panel">
+        <div class="toolbar">
+          <div class="filters">
+            <select id="filter-mode" class="select-control">
+              <option value="">All Monitoring Modes</option>
+              <option value="sensor_based">Sensor-Based</option>
+              <option value="hybrid">Hybrid (Sensor + Citizen)</option>
+              <option value="sensorless">Sensorless</option>
+              <option value="insufficient_evidence">Unknown / Insufficient Evidence</option>
+            </select>
+            <select id="filter-risk" class="select-control">
+              <option value="">All Risk States</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="moderate">Moderate</option>
+              <option value="low">Low</option>
+              <option value="unknown">Unknown (Insufficient Evidence)</option>
+            </select>
+          </div>
+          <div class="toolbar-actions">
+            <button id="toggle-add-drain-btn" class="btn btn-secondary">+ Add Drainage Location</button>
+            <button id="toggle-add-reading-btn" class="btn btn-ghost">+ Inject Simulated Reading</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Create Drain Form -->
+        <div id="add-drain-panel" class="card form-drawer hidden">
+          <h3>Register New Drainage Location</h3>
+          <p class="muted">Unmonitored locations without sensors or reports automatically start as <strong>Unknown / Insufficient Evidence</strong> (never assumed safe).</p>
+          <form id="add-drain-form" class="form-grid">
+            <label>Location Name<input type="text" name="name" required placeholder="e.g. Demo: West Gate Culvert J1" /></label>
+            <label>Zone<input type="text" name="zone" required placeholder="e.g. North Residential" /></label>
+            <label>Latitude<input type="number" step="0.0001" name="latitude" required value="12.9820" /></label>
+            <label>Longitude<input type="number" step="0.0001" name="longitude" required value="77.5880" /></label>
+            <label>Drain Type
+              <select name="drain_type">
+                <option value="storm_grate">Storm Grate</option>
+                <option value="box_culvert">Box Culvert</option>
+                <option value="open_channel">Open Channel</option>
+                <option value="junction_chamber">Junction Chamber</option>
+              </select>
+            </label>
+            <label>Depth (cm)<input type="number" name="depth_cm" value="140" required /></label>
+            <label>Warning Level (cm)<input type="number" name="warning_level_cm" value="85" required /></label>
+            <label>Critical Level (cm)<input type="number" name="critical_level_cm" value="115" required /></label>
+            <label class="checkbox-label"><input type="checkbox" name="has_sensor" /> Has Simulated IoT Sensor Assigned</label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Save Drainage Location</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Collapsible Inject Simulated Reading Form -->
+        <div id="add-reading-panel" class="card form-drawer hidden">
+          <h3>Inject Simulated / Test IoT Sensor Reading</h3>
+          <form id="add-reading-form" class="form-grid">
+            <label>Target Drain
+              <select name="drain_id" id="reading-drain-select" required></select>
+            </label>
+            <label>Water Level (cm)<input type="number" step="0.1" name="water_level_cm" value="115" required /></label>
+            <label>Flow Rate (L/s)<input type="number" step="0.1" name="flow_rate_lps" value="3.2" required /></label>
+            <label>Turbidity (NTU)<input type="number" step="1" name="turbidity_ntu" value="240" required /></label>
+            <label>Rainfall (mm/hr)<input type="number" step="0.1" name="rainfall_mm_hr" value="28" required /></label>
+            <label>Battery (%)<input type="number" step="1" name="battery_pct" value="89" required /></label>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Send Simulated Reading</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="drains-layout">
+          <div id="drains-list" class="drains-grid"></div>
+          <aside id="drain-inspector" class="card inspector-card">
+            <div class="empty-state">Select a drain card to inspect explainable risk factors, telemetry history, and reports.</div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 3: CITIZEN REPORTS -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="two-col">
+          <div class="card">
+            <h2>Submit Citizen Waterlogging / Blockage Report</h2>
+            <p class="muted">Powers <strong>Sensorless Monitoring</strong>. Attach a photo and either pick a drain or provide coordinates for automatic nearest-drain matching.</p>
+            <form id="citizen-report-form" class="form-stack">
+              <label>Reporter Name<input type="text" name="reporter_name" placeholder="e.g. Priya S." /></label>
+              <label>Target Drain (optional — leave blank to auto-match by coordinates)
+                <select name="drain_id" id="report-drain-select">
+                  <option value="">Auto-match by coordinates</option>
+                </select>
+              </label>
+              <label>Location / Landmark *<input type="text" name="location_text" required placeholder="e.g. Near Old Bazaar East Grate" /></label>
+              <div class="form-row">
+                <label>Latitude<input type="number" step="0.0001" name="latitude" placeholder="12.9735" /></label>
+                <label>Longitude<input type="number" step="0.0001" name="longitude" placeholder="77.5972" /></label>
+              </div>
+              <div class="form-row">
+                <label>Issue Type
+                  <select name="issue_type">
+                    <option value="visible_trash_clog">Visible Trash / Plastic Clog</option>
+                    <option value="surface_waterlogging">Surface Waterlogging</option>
+                    <option value="overflowing_grate">Overflowing Grate</option>
+                    <option value="foul_odor_stagnation">Foul Odor / Stagnation</option>
+                    <option value="structural_damage">Structural Damage</option>
+                  </select>
+                </label>
+                <label>Observed Severity
+                  <select name="severity_reported">
+                    <option value="moderate">Moderate</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                    <option value="low">Low</option>
+                  </select>
+                </label>
+              </div>
+              <label>Description *<textarea name="description" rows="3" required placeholder="Describe water depth, debris, or overflow condition..."></textarea></label>
+              <label>Photo Evidence (JPG, PNG, WEBP)<input type="file" name="photo" accept="image/*" /></label>
+              <button type="submit" class="btn btn-primary">Submit Citizen Report &amp; Recompute Risk</button>
+            </form>
+            <div id="report-submit-feedback" class="feedback-box hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Submitted Citizen Reports</h2>
+              <span class="badge badge-info" id="reports-count-badge">0 Reports</span>
+            </div>
+            <div id="reports-feed" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PRIORITY & MAINTENANCE -->
+      <section id="tab-maintenance" class="tab-panel">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Cleaning Priority Ranking (0–100)</h2>
+                <p class="muted">Weighted score across risk, blockage likelihood, reports, history, and blind-spot urgency</p>
+              </div>
+            </div>
+            <div id="priority-queue" class="stack-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Maintenance Tasks &amp; Before/After Evidence</h2>
+                <p class="muted">Track crew dispatch and attach before-and-after photos &amp; water level measurements</p>
+              </div>
+              <button id="toggle-new-task-btn" class="btn btn-secondary btn-sm">+ Create Task</button>
+            </div>
+
+            <div id="new-task-drawer" class="form-drawer hidden">
+              <form id="new-task-form" class="form-stack">
+                <label>Drain<select name="drain_id" id="task-drain-select" required></select></label>
+                <label>Task Title<input type="text" name="title" required placeholder="e.g. Clear grate blockage &amp; desilt trap" /></label>
+                <label>Description<textarea name="description" rows="2" required placeholder="Scope of clearing work..."></textarea></label>
+                <div class="form-row">
+                  <label>Assigned Team<input type="text" name="assigned_team" value="Crew Alpha" required /></label>
+                  <label>Before Water Level (cm)<input type="number" step="0.1" name="before_water_level_cm" placeholder="optional" /></label>
+                </div>
+                <label>Before Notes<input type="text" name="before_notes" placeholder="Initial site condition..." /></label>
+                <button type="submit" class="btn btn-primary">Create Maintenance Task</button>
+              </form>
+            </div>
+
+            <div id="tasks-list" class="stack-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ANALYTICS & SIMULATION -->
+      <section id="tab-analytics" class="tab-panel">
+        <div class="analytics-grid">
+          <div class="card">
+            <h2>Risk Status Distribution</h2>
+            <div id="chart-risk-dist" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <h2>Monitoring Mode Coverage</h2>
+            <div id="chart-mode-dist" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <h2>Historical Incidents by Zone</h2>
+            <div id="chart-zone-incidents" class="chart-box"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>IoT &amp; Weather Simulation Scenarios</h2>
+              <p class="muted">Switch scenarios to test blockage detection, heavy monsoon stress, sensor outage fallback, and post-cleaning recovery</p>
+            </div>
+            <span class="badge badge-sim" id="sim-tick-badge">Tick #1</span>
+          </div>
+          <div id="scenario-cards" class="scenario-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Evidence Upload Modal -->
+  <div id="evidence-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="close-modal-backdrop"></div>
+    <div class="modal-card card">
+      <div class="card-header">
+        <h3 id="modal-title">Upload Maintenance Evidence</h3>
+        <button id="close-modal-btn" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+      <form id="evidence-form" class="form-stack">
+        <input type="hidden" name="task_id" id="evidence-task-id" />
+        <label>Evidence Stage
+          <select name="stage" id="evidence-stage">
+            <option value="before">Before Cleaning</option>
+            <option value="after">After Cleaning (marks task completed &amp; reassesses drain)</option>
+          </select>
+        </label>
+        <label>Measured Water Level (cm)<input type="number" step="0.1" name="water_level_cm" placeholder="e.g. 24.0" /></label>
+        <label>Condition Notes<textarea name="notes" rows="3" placeholder="Describe debris removed, channel flow restored, etc."></textarea></label>
+        <label>Evidence Photo<input type="file" name="photo" accept="image/*" /></label>
+        <button type="submit" class="btn btn-primary">Save Evidence</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/assets/js/app.js"></script>
+</body>
+</html>

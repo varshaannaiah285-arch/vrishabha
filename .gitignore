@@ -11,11 +11,16 @@ htmlcov/
 
 # Local SQLite databases & runtime uploads
 *.db
+*.db.bak
 *.sqlite
 *.sqlite3
 backend/uploads/reports/*
 backend/uploads/maintenance/*
+backend/uploads/audio/*
 !backend/uploads/.gitkeep
+
+# Frontend dependencies & build artifacts
+frontend/node_modules/
 
 # IDE & OS metadata
 .vscode/

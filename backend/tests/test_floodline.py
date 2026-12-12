@@ -46,7 +46,7 @@ def test_health_and_frontend_served(client):
 
     page = client.get("/")
     assert page.status_code == 200
-    assert "FLOODLINE" in page.text
+    assert "VRISHABHA" in page.text or "FLOODLINE" in page.text
 
 
 def test_missing_evidence_is_never_marked_safe(client):

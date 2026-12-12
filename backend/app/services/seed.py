@@ -6,8 +6,10 @@ from app.models import (
     Drain,
     MaintenanceTask,
     SimulationState,
+    User,
     WeatherSnapshot,
 )
+from app.services.auth import hash_password
 
 
 def utcnow() -> datetime:
@@ -178,8 +180,33 @@ DEMO_DRAINS = [
 ]
 
 
+def seed_default_user(db: Session) -> None:
+    """Ensure demo operator and administrator accounts exist for hackathon testing."""
+    demo_accounts = [
+        ("Aarav Nair (Demo Operator)", "operator@vrishabha.city", "Vrishabha@2026", "Monitoring Operator"),
+        ("Vikram Menon (System Admin)", "admin@vrishabha.city", "Admin@2026", "Administrator"),
+    ]
+    created = False
+    for full_name, email, pw, role in demo_accounts:
+        if db.query(User).filter(User.email == email).first() is None:
+            db.add(
+                User(
+                    full_name=full_name,
+                    email=email,
+                    password_hash=hash_password(pw),
+                    role=role,
+                    is_active=True,
+                    created_at=utcnow(),
+                )
+            )
+            created = True
+    if created:
+        db.commit()
+
+
 def seed_initial_data(db: Session) -> None:
     """Populate realistic demonstration locations, reports, tasks, and initial simulation state if DB is empty."""
+    seed_default_user(db)
     if db.query(Drain).count() > 0:
         return
 

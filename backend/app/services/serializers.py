@@ -145,7 +145,10 @@ def serialize_drain_summary(db: Session, drain: Drain) -> DrainSummaryOut:
     )
     open_reports_count = (
         db.query(CitizenReport)
-        .filter(CitizenReport.drain_id == drain.id, CitizenReport.status.in_(["open", "verified"]))
+        .filter(
+            CitizenReport.drain_id == drain.id,
+            CitizenReport.status.in_(["open", "Submitted", "Under Review", "Acknowledged", "Assigned", "In Progress", "verified"]),
+        )
         .count()
     )
     active_alerts_count = (

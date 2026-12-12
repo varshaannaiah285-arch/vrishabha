@@ -44,7 +44,10 @@ def get_cleaning_priority(db: Session = Depends(get_db)):
 
         reports_count = (
             db.query(CitizenReport)
-            .filter(CitizenReport.drain_id == drain.id, CitizenReport.status.in_(["open", "verified"]))
+            .filter(
+                CitizenReport.drain_id == drain.id,
+                CitizenReport.status.in_(["open", "Submitted", "Under Review", "Acknowledged", "Assigned", "In Progress", "verified"]),
+            )
             .count()
         )
         items.append(
@@ -143,11 +146,16 @@ def update_task(task_id: int, payload: MaintenanceTaskUpdate, db: Session = Depe
             drain.updated_at = now
             open_reports = (
                 db.query(CitizenReport)
-                .filter(CitizenReport.drain_id == drain.id, CitizenReport.status.in_(["open", "verified"]))
+                .filter(
+                    CitizenReport.drain_id == drain.id,
+                    CitizenReport.status.in_(["open", "Submitted", "Under Review", "Acknowledged", "Assigned", "In Progress", "verified"]),
+                )
                 .all()
             )
             for rep in open_reports:
-                rep.status = "resolved"
+                rep.status = "Resolved"
+                rep.resolved_at = now
+                rep.resolution_notes = rep.resolution_notes or f"Resolved via maintenance task #{task.id}"
             db.flush()
             assess_drain(db, drain, sync_alerts=True)
 
@@ -196,11 +204,16 @@ async def upload_task_evidence(
                 drain.last_cleaned_at = now
                 open_reports = (
                     db.query(CitizenReport)
-                    .filter(CitizenReport.drain_id == drain.id, CitizenReport.status.in_(["open", "verified"]))
+                    .filter(
+                        CitizenReport.drain_id == drain.id,
+                        CitizenReport.status.in_(["open", "Submitted", "Under Review", "Acknowledged", "Assigned", "In Progress", "verified"]),
+                    )
                     .all()
                 )
                 for rep in open_reports:
-                    rep.status = "resolved"
+                    rep.status = "Resolved"
+                    rep.resolved_at = now
+                    rep.resolution_notes = rep.resolution_notes or f"Resolved via maintenance task #{task.id}"
                 db.flush()
                 assess_drain(db, drain, sync_alerts=True)
 

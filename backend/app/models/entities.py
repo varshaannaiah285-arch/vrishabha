@@ -62,6 +62,7 @@ class CitizenReport(Base):
     __tablename__ = "citizen_reports"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    report_code: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     drain_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("drains.id", ondelete="SET NULL"), nullable=True, index=True)
     reporter_name: Mapped[str] = mapped_column(String(80), nullable=False, default="Anonymous Citizen")
     location_text: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -70,12 +71,40 @@ class CitizenReport(Base):
     issue_type: Mapped[str] = mapped_column(String(50), nullable=False, default="surface_waterlogging")
     severity_reported: Mapped[str] = mapped_column(String(20), nullable=False, default="moderate")
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    voice_transcript: Mapped[str | None] = mapped_column(Text, nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
+    audio_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    language: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="Submitted")
+    submitted_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    assigned_authority: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    acknowledged_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_demo_data: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
 
     drain: Mapped["Drain | None"] = relationship(back_populates="reports")
+    audit_logs: Mapped[list["ReportAuditLog"]] = relationship(back_populates="report", cascade="all, delete-orphan")
+
+
+class ReportAuditLog(Base):
+    __tablename__ = "report_audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    report_id: Mapped[int] = mapped_column(Integer, ForeignKey("citizen_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(64), nullable=False)
+    previous_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    new_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    report: Mapped["CitizenReport"] = relationship(back_populates="audit_logs")
 
 
 class WeatherSnapshot(Base):
@@ -135,6 +164,7 @@ class MaintenanceTask(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     drain_id: Mapped[str] = mapped_column(String(32), ForeignKey("drains.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     priority_score_at_creation: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
@@ -164,3 +194,51 @@ class SimulationState(Base):
     is_running: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     last_tick_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="Baseline urban drainage simulation.")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(180), nullable=False, unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(64), nullable=False, default="Monitoring Operator")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True, index=True)
+    remember_me: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="sessions")
+
+
+class UserSetting(Base):
+    __tablename__ = "user_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    language: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
+    map_default_view: Mapped[str] = mapped_column(String(32), nullable=False, default="catchment")
+    map_default_layer: Mapped[str] = mapped_column(String(32), nullable=False, default="all")
+    show_drain_nodes: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_citizen_reports: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_risk_markers: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_critical: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_high: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_reports: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notify_maintenance: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    theme_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="dark")
+    date_format: Mapped[str] = mapped_column(String(32), nullable=False, default="DD MMM YYYY")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)

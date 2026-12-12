@@ -240,7 +240,10 @@ def assess_drain(db: Session, drain: Drain, sync_alerts: bool = True) -> RiskAss
 
     open_reports = (
         db.query(CitizenReport)
-        .filter(CitizenReport.drain_id == drain.id, CitizenReport.status.in_(["open", "verified"]))
+        .filter(
+            CitizenReport.drain_id == drain.id,
+            CitizenReport.status.in_(["open", "Submitted", "Under Review", "Acknowledged", "Assigned", "In Progress", "verified"]),
+        )
         .order_by(desc(CitizenReport.created_at), desc(CitizenReport.id))
         .all()
     )

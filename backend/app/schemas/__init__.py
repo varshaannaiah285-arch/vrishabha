@@ -119,11 +119,29 @@ class DrainSummaryOut(DrainOut):
     active_alerts_count: int = 0
 
 
+class ReportAuditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    report_id: int
+    actor_name: str
+    actor_role: str
+    previous_status: str
+    new_status: str
+    note: str | None
+    created_at: datetime
+
+
 class CitizenReportOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    report_code: str | None = None
     drain_id: str | None
+    drain_name: str | None = None
+    zone: str | None = None
+    linked_risk_level: str | None = None
+    linked_risk_score: float | None = None
     reporter_name: str
     location_text: str
     latitude: float | None
@@ -131,10 +149,32 @@ class CitizenReportOut(BaseModel):
     issue_type: str
     severity_reported: str
     description: str
+    voice_transcript: str | None = None
     photo_url: str | None
+    audio_url: str | None = None
+    language: str = "en"
     status: str
+    assigned_authority: str | None = None
+    acknowledged_by: str | None = None
+    acknowledged_at: datetime | None = None
+    resolved_by: str | None = None
+    resolved_at: datetime | None = None
+    resolution_notes: str | None = None
+    rejection_reason: str | None = None
     is_demo_data: bool
     created_at: datetime
+    audit_logs: list[ReportAuditLogOut] = Field(default_factory=list)
+
+
+class ReportStatusUpdateRequest(BaseModel):
+    status: str = Field(
+        pattern="^(Submitted|Under Review|Acknowledged|Assigned|In Progress|Resolved|Rejected)$"
+    )
+    assigned_authority: str | None = Field(default=None, max_length=120)
+    note: str | None = None
+    resolution_notes: str | None = None
+    rejection_reason: str | None = None
+    create_maintenance_task: bool = False
 
 
 class CitizenReportCreateResponse(BaseModel):
@@ -252,3 +292,107 @@ class SimulationStatusOut(BaseModel):
     notes: str
     is_simulated: bool = True
     available_scenarios: list[dict[str, str]]
+
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=180)
+    password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
+    role: str = Field(default="Monitoring Operator")
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=180)
+    password: str = Field(min_length=1, max_length=128)
+    remember_me: bool = False
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=180)
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+    email: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_at: datetime
+    user: UserOut
+
+
+class CustomScenarioRequest(BaseModel):
+    rainfall_mm_hr: float = Field(ge=0.0, le=200.0, default=35.0)
+    duration_hrs: float = Field(ge=0.5, le=48.0, default=3.0)
+    water_level_increase_cm: float = Field(ge=0.0, le=120.0, default=22.0)
+    flow_rate_reduction_pct: float = Field(ge=0.0, le=95.0, default=35.0)
+    blockage_severity: str = Field(default="moderate", pattern="^(none|low|moderate|high|critical)$")
+    target_zone: str = Field(default="ALL")
+    language: str = Field(default="en", pattern="^(en|kn|hi|te|ta)$")
+
+
+class AssistantQueryRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+    language: str = Field(default="en", pattern="^(en|kn|hi|te|ta)$")
+    drain_id: str | None = None
+    report_id: int | None = None
+    alert_id: int | None = None
+    current_view: str | None = None
+    active_scenario: dict[str, Any] | None = None
+
+
+class UserSettingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    language: str
+    map_default_view: str
+    map_default_layer: str
+    show_drain_nodes: bool
+    show_citizen_reports: bool
+    show_risk_markers: bool
+    notify_critical: bool
+    notify_high: bool
+    notify_reports: bool
+    notify_maintenance: bool
+    theme_mode: str
+    date_format: str
+
+
+class UserSettingUpdate(BaseModel):
+    language: str | None = Field(default=None, pattern="^(en|kn|hi|te|ta)$")
+    map_default_view: str | None = Field(default=None, pattern="^(catchment|city|gps)$")
+    map_default_layer: str | None = Field(default=None, pattern="^(all|drains|hotspots|reports|alerts)$")
+    show_drain_nodes: bool | None = None
+    show_citizen_reports: bool | None = None
+    show_risk_markers: bool | None = None
+    notify_critical: bool | None = None
+    notify_high: bool | None = None
+    notify_reports: bool | None = None
+    notify_maintenance: bool | None = None
+    theme_mode: str | None = Field(default=None, pattern="^(dark|light)$")
+    date_format: str | None = Field(default=None, max_length=32)
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=180)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
+
+
+class AdminUserUpdateRequest(BaseModel):
+    role: str | None = Field(default=None, pattern="^(Administrator|Municipal Authority|Monitoring Operator)$")
+    is_active: bool | None = None

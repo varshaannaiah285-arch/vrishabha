@@ -212,3 +212,119 @@ async def compare_evidence_images(
         b_path.write_bytes(b_bytes)
         a_path.write_bytes(a_bytes)
         return compare_before_after_photos(b_path, a_path)
+
+
+@router.get("/analytics/series")
+def get_analytics_series(
+    zone: str | None = Query(default=None),
+    drain_id: str | None = Query(default=None),
+    risk_level: str | None = Query(default=None),
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    """
+    Return interactive time-series and comparison analytics with full per-point
+    event metadata (date, time, location, rainfall, water level, risk %, incident/report links).
+    """
+    drains = db.query(Drain).order_by(Drain.id.asc()).all()
+    if zone:
+        drains = [d for d in drains if d.zone == zone]
+    if drain_id:
+        drains = [d for d in drains if d.id == drain_id]
+
+    assess_map = _latest_assessment_map(db)
+    if risk_level:
+        drains = [d for d in drains if assess_map[d.id].risk_status == risk_level]
+
+    drain_lookup = {d.id: d for d in drains}
+    target_ids = list(drain_lookup.keys())
+
+    reports_by_drain: dict[str, CitizenReport] = {}
+    for rep in db.query(CitizenReport).order_by(desc(CitizenReport.created_at)).all():
+        if rep.drain_id and rep.drain_id not in reports_by_drain:
+            reports_by_drain[rep.drain_id] = rep
+
+    readings_query = db.query(SensorReading).order_by(SensorReading.recorded_at.asc(), SensorReading.id.asc())
+    if target_ids:
+        readings_query = readings_query.filter(SensorReading.drain_id.in_(target_ids))
+    else:
+        readings_query = readings_query.filter(SensorReading.drain_id == "__NONE__")
+
+    points = []
+    for r in readings_query.all():
+        iso_date = r.recorded_at.date().isoformat()
+        if date_from and iso_date < date_from:
+            continue
+        if date_to and iso_date > date_to:
+            continue
+
+        d = drain_lookup[r.drain_id]
+        assess = assess_map[r.drain_id]
+        rep = reports_by_drain.get(r.drain_id)
+        fill_ratio = r.water_level_cm / max(d.depth_cm, 1.0)
+        est_risk = round(min(99.0, max(8.0, fill_ratio * 65.0 + (18.0 if r.flow_rate_lps <= 6.0 else 0.0) + (r.rainfall_mm_hr / 55.0) * 16.0)), 1)
+        incident_occurred = r.water_level_cm >= d.warning_level_cm or (r.flow_rate_lps <= 6.0 and fill_ratio >= 0.48)
+
+        points.append(
+            {
+                "id": r.id,
+                "timestamp": r.recorded_at.isoformat(),
+                "date": iso_date,
+                "time": r.recorded_at.strftime("%H:%M UTC"),
+                "drain_id": d.id,
+                "drain_name": d.name,
+                "zone": d.zone,
+                "rainfall_mm_hr": r.rainfall_mm_hr,
+                "water_level_cm": r.water_level_cm,
+                "flow_rate_lps": r.flow_rate_lps,
+                "turbidity_ntu": r.turbidity_ntu,
+                "risk_pct": est_risk,
+                "risk_status": assess.risk_status,
+                "incident_occurred": incident_occurred,
+                "related_report_id": rep.report_code or f"RPT-{rep.id:04d}" if rep else None,
+                "related_report_summary": rep.description if rep else None,
+                "is_simulated": r.is_simulated,
+            }
+        )
+
+    # Keep latest 40 filtered points for crisp chart readability
+    points = points[-40:]
+
+    comparison = []
+    for d in drains:
+        a = assess_map[d.id]
+        latest_r = (
+            db.query(SensorReading)
+            .filter(SensorReading.drain_id == d.id)
+            .order_by(desc(SensorReading.recorded_at), desc(SensorReading.id))
+            .first()
+        )
+        comparison.append(
+            {
+                "drain_id": d.id,
+                "drain_name": d.name,
+                "zone": d.zone,
+                "risk_pct": a.risk_score if a.risk_score is not None else 0,
+                "risk_status": a.risk_status,
+                "water_level_cm": latest_r.water_level_cm if latest_r else 0,
+                "flow_rate_lps": latest_r.flow_rate_lps if latest_r else 0,
+                "historical_incidents": d.historical_incidents,
+                "priority_score": a.cleaning_priority_score,
+                "is_simulated": latest_r.is_simulated if latest_r else True,
+            }
+        )
+
+    risk_dist = {"low": 0, "moderate": 0, "high": 0, "critical": 0, "unknown": 0}
+    for d in drains:
+        st = assess_map[d.id].risk_status
+        risk_dist[st] = risk_dist.get(st, 0) + 1
+
+    return {
+        "points": points,
+        "drain_comparison": comparison,
+        "risk_distribution": risk_dist,
+        "available_zones": sorted({d.zone for d in db.query(Drain).all()}),
+        "available_drains": [{"id": d.id, "name": d.name, "zone": d.zone} for d in db.query(Drain).order_by(Drain.id.asc()).all()],
+        "is_simulated": True,
+    }

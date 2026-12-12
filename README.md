@@ -6,78 +6,65 @@ FLOODLINE identifies urban drainage blockages and waterlogging risks *before* st
 
 > **Prototype & Simulation Transparency**
 > - All IoT sensor readings (`is_simulated: true`) and drainage locations (`is_demo_location: true`) are **simulated/demonstration data** for the hackathon prototype.
-> - Risk scoring and blockage detection use **transparent, rule-based hydraulic heuristics and spatial fusion**—no unverified claims of live hardware deployment or trained ML models.
+> - Risk scoring and blockage detection use **transparent, rule-based hydraulic heuristics, spatial fusion, and basic OpenCV photo comparison**—no unverified claims of live hardware deployment or trained ML models.
 > - **Safety Policy on Missing Evidence**: A location without active sensor readings or citizen reports is **never** assumed safe; it is classified as `unknown` / `insufficient_evidence` with `risk_score: null` and surfaced for field verification.
 
 ---
 
-## Folder Structure
+## Repository Modules
 
-```text
-The Floodline/
-├── backend/
-│   ├── app/
-│   │   ├── main.py             # FastAPI app, CORS, static uploads & frontend mount
-│   │   ├── config.py           # Paths, DB URL, upload validation settings
-│   │   ├── database.py         # SQLAlchemy engine & SQLite session management
-│   │   ├── models/             # ORM tables (drains, readings, reports, risks, alerts, tasks, sim)
-│   │   ├── schemas/            # Pydantic v2 contracts
-│   │   ├── routers/            # REST API routers
-│   │   ├── services/           # Intelligence engine, serializers, initial demo seed
-│   │   └── simulation/         # Scenario-based synthetic IoT & rainfall generator
-│   ├── uploads/                # Persistent uploaded citizen & before/after maintenance photos
-│   ├── tests/                  # Automated pytest suite
-│   └── requirements.txt
-├── frontend/                   # Integrated HTML/CSS/ES6 dashboard served at `/`
-├── docs/
-│   ├── API_CONTRACT.md
-│   ├── DATABASE_SCHEMA.md
-│   └── SYSTEM_ARCHITECTURE.md
-└── README.md
-```
+1. **Integrated Backend & Dashboard (`backend/`, `frontend/`, `docs/`)**
+   - FastAPI + SQLite/SQLAlchemy backend (`backend/app/main.py`)
+   - Modular AI & Drainage Intelligence Layer (`backend/app/intelligence/`) using Pandas, NumPy, and OpenCV
+   - Integrated Operations Dashboard (`frontend/`) served directly at `/`
+   - Architecture, DB Schema, API Contract, and Intelligence docs (`docs/`)
+
+2. **Standalone IoT Simulation & Sensor Health Engine (`floodline_sim/`, `scripts/`, `sample_outputs/`, `tests/`)**
+   - Repeatable AR(1) + trend telemetry simulator (`floodline_sim/sensor_simulator.py`)
+   - Sensor fault vs. blockage separation (`floodline_sim/sensor_health.py`)
+   - Simulation Lab 9-scenario engine (`floodline_sim/scenario_engine.py`)
+   - Maintenance state-machine & optional NetworkX propagation demo (`floodline_sim/maintenance.py`, `floodline_sim/network_sim.py`)
 
 ---
 
 ## Installation & Running Locally (Windows PowerShell)
 
-1. **Create and activate virtual environment (from repo root):**
+1. **Install dependencies into `backend\.venv`:**
    ```powershell
    python -m venv backend\.venv
    backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
    ```
 
-2. **Start the integrated FLOODLINE backend + frontend server:**
+2. **Start the integrated FLOODLINE server (Dashboard + REST API):**
    ```powershell
    cd backend
    .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
    ```
 
 3. **Open in browser:**
-   - Dashboard UI: `http://127.0.0.1:8000/`
-   - Interactive OpenAPI Docs (Swagger): `http://127.0.0.1:8000/docs`
-   - Health Check: `http://127.0.0.1:8000/api/health`
+   - **Dashboard UI**: `http://127.0.0.1:8000/`
+   - **Interactive API Docs (Swagger)**: `http://127.0.0.1:8000/docs`
+   - **Health Check**: `http://127.0.0.1:8000/api/health`
+
+*(Optional) To run the standalone `floodline_sim` simulation microservice separately:*
+```powershell
+pip install -r requirements.txt
+uvicorn floodline_sim.api:app --reload --port 8001
+```
 
 ---
 
 ## Running Automated Tests
 
-From the `backend/` directory:
+From `backend/`:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
 ```
-
-Expected output: all 7 integration tests in `tests/test_floodline.py` pass, verifying:
-- Health check and integrated frontend HTML serving
-- Missing-evidence safety policy (`unknown` / `insufficient_evidence`, `risk_score: null`)
-- Sensor-based blockage detection (`SIMULATED IOT DATA` indicator + explainable factors)
-- Sensorless citizen report submission with photo upload and nearest-drain coordinate matching
-- Simulation scenario switching (`monsoon_surge`, `sensor_outage_sensorless_test`, `post_maintenance_recovery`)
-- Maintenance priority ranking (`0–100`) and before-and-after photo evidence workflow
-- Standardized 404/422 error responses
 
 ---
 
 ## Documentation
 - [API Contract](docs/API_CONTRACT.md)
 - [Database Schema](docs/DATABASE_SCHEMA.md)
+- [Intelligence Module](docs/INTELLIGENCE_MODULE.md)
 - [System Architecture](docs/SYSTEM_ARCHITECTURE.md)

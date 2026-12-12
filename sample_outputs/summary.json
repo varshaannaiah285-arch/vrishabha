@@ -1,0 +1,107 @@
+{
+  "scenarios": [
+    {
+      "scenario": "normal",
+      "run_id": "RUN-NORMAL-35621002",
+      "readings_count": 16,
+      "events": [
+        "normal"
+      ],
+      "sensor_faults": 0,
+      "sensorless_incidents": 0,
+      "output_file": "sample_outputs\\scenario_normal.json"
+    },
+    {
+      "scenario": "partial_blockage",
+      "run_id": "RUN-PARTIA-0CDA0990",
+      "readings_count": 16,
+      "events": [
+        "partial_blockage"
+      ],
+      "sensor_faults": 0,
+      "sensorless_incidents": 0,
+      "output_file": "sample_outputs\\scenario_partial_blockage.json"
+    },
+    {
+      "scenario": "severe_blockage",
+      "run_id": "RUN-SEVERE-159CB0A9",
+      "readings_count": 16,
+      "events": [
+        "severe_blockage"
+      ],
+      "sensor_faults": 0,
+      "sensorless_incidents": 0,
+      "output_file": "sample_outputs\\scenario_severe_blockage.json"
+    },
+    {
+      "scenario": "heavy_rainfall",
+      "run_id": "RUN-HEAVY_-6418BF11",
+      "readings_count": 16,
+      "events": [
+        "heavy_rainfall_load"
+      ],
+      "sensor_faults": 0,
+      "sensorless_incidents": 0,
+      "output_file": "sample_outputs\\scenario_heavy_rainfall.json"
+    },
+    {
+      "scenario": "rapid_water_rise",
+      "run_id": "RUN-RAPID_-9A346912",
+      "readings_count": 16,
+      "events": [
+        "early_warning"
+      ],
+      "sensor_faults": 0,
+      "sensorless_incidents": 0,
+      "output_file": "sample_outputs\\scenario_rapid_water_rise.json"
+    },
+    {
+      "scenario": "reduced_flow",
+      "run_id": "RUN-REDUCE-775554E2",
+      "readings_count": 16,
+      "events": [
+        "early_warning"
+      ],
+      "sensor_faults": 0,
+      "sensorless_incidents": 0,
+      "output_file": "sample_outputs\\scenario_reduced_flow.json"
+    },
+    {
+      "scenario": "sensor_failure",
+      "run_id": "RUN-SENSOR-62797155",
+      "readings_count": 16,
+      "events": [
+        "sensor_fault"
+      ],
+      "sensor_faults": 1,
+      "sensorless_incidents": 0,
+      "output_file": "sample_outputs\\scenario_sensor_failure.json"
+    },
+    {
+      "scenario": "sensorless_citizen_report",
+      "run_id": "RUN-SENSOR-16555662",
+      "readings_count": 0,
+      "events": [
+        "citizen_report_risk"
+      ],
+      "sensor_faults": 0,
+      "sensorless_incidents": 1,
+      "output_file": "sample_outputs\\scenario_sensorless_citizen_report.json"
+    },
+    {
+      "scenario": "multiple_simultaneous_incidents",
+      "run_id": "RUN-MULTIP-B2DDE9A9",
+      "readings_count": 48,
+      "events": [
+        "partial_blockage",
+        "severe_blockage",
+        "sensor_fault",
+        "citizen_report_risk"
+      ],
+      "sensor_faults": 1,
+      "sensorless_incidents": 1,
+      "output_file": "sample_outputs\\scenario_multiple_simultaneous_incidents.json"
+    }
+  ],
+  "maintenance_sample": "sample_outputs\\maintenance_workflow_sample.json"
+}

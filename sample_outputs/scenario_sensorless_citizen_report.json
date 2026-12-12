@@ -1,0 +1,85 @@
+{
+  "scenario_run_id": "RUN-SENSOR-16555662",
+  "scenario_type": "sensorless_citizen_report",
+  "seed": 42,
+  "started_at": "2026-12-12T06:00:00Z",
+  "drain_locations": [
+    {
+      "drain_id": "DRAIN-SL1",
+      "name": "Old Bazaar Lane Open Drain (Sensorless)",
+      "zone": "East Heritage Ward",
+      "latitude": 12.9695,
+      "longitude": 77.6104,
+      "has_sensor": false,
+      "sensor_id": null,
+      "max_capacity_cm": 120.0,
+      "baseline_water_level_cm": 20.0,
+      "baseline_flow_lps": 25.0,
+      "historical_incidents": 4
+    }
+  ],
+  "readings": [],
+  "health_assessments": [],
+  "events": [
+    {
+      "event_id": "RUN-SENSOR-16555662-EVT-01",
+      "scenario_run_id": "RUN-SENSOR-16555662",
+      "scenario_type": "sensorless_citizen_report",
+      "drain_id": "DRAIN-SL1",
+      "sensor_id": null,
+      "timestamp": "2026-12-12T06:00:00Z",
+      "classification": "citizen_report_risk",
+      "severity": "high",
+      "title": "Sensorless Citizen Blockage Report at Old Bazaar Lane Open Drain (Sensorless)",
+      "summary": "Citizen reported grate blockage with photo (uploads/citizen/drain-sl1-blocked-grate.jpg). Risk=CRITICAL (0.829). No physical sensor installed; zero sensor readings fabricated.",
+      "early_warning_detected": true,
+      "is_sensor_fault": false,
+      "is_simulated": true,
+      "metadata": {
+        "has_sensor": false,
+        "incident_id": "SL-INC-36565721",
+        "risk_score": 0.829,
+        "risk_level": "critical"
+      }
+    }
+  ],
+  "sensorless_incidents": [
+    {
+      "incident_id": "SL-INC-36565721",
+      "drain_id": "DRAIN-SL1",
+      "location_name": "Old Bazaar Lane Open Drain (Sensorless)",
+      "latitude": 12.9695,
+      "longitude": 77.6104,
+      "has_sensor": false,
+      "sensor_id": null,
+      "sensor_readings": [],
+      "photo_uri": "uploads/citizen/drain-sl1-blocked-grate.jpg",
+      "description": "Grate choked with plastic waste and silt; standing water pooling at curb during afternoon rain.",
+      "reporter_id": "citizen-ward14-208",
+      "rainfall_mm_hr": 34.0,
+      "historical_blockage_count": 4,
+      "days_since_last_cleaning": 62,
+      "risk_score": 0.829,
+      "risk_level": "critical",
+      "risk_factors": [
+        "Citizen visual report with attached photograph",
+        "Report indicates severe blockage cues (choked, plastic, standing water)",
+        "Heavy regional rainfall (34.0 mm/hr) increasing runoff load",
+        "Recurring hotspot: 4 historical blockages logged at location",
+        "Overdue maintenance: 62 days since last recorded cleaning"
+      ],
+      "recommended_action": "Dispatch rapid-response desilting crew immediately and verify via field photo.",
+      "timestamp": "2026-12-12T06:00:00Z",
+      "is_simulated": true
+    }
+  ],
+  "network_simulation": null,
+  "summary_stats": {
+    "total_readings": 0,
+    "event_count": 1,
+    "sensor_faults_detected": 0,
+    "sensorless_incidents": 1,
+    "early_warnings_triggered": 1
+  },
+  "is_simulated": true
+}

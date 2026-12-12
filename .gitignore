@@ -1,10 +1,13 @@
-# Python & virtual environments
+# Python virtual environments & caches
 backend/.venv/
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.coverage
+htmlcov/
 
 # Local SQLite databases & runtime uploads
 *.db
@@ -14,8 +17,8 @@ backend/uploads/reports/*
 backend/uploads/maintenance/*
 !backend/uploads/.gitkeep
 
-# OS & IDE files
-.DS_Store
-Thumbs.db
+# IDE & OS metadata
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db

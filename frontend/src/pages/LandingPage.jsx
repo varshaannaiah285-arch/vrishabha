@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import BrandLogo from "../components/BrandLogo";
+import HeroRiverFlow from "../components/HeroRiverFlow";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { useAuth } from "../context/AuthContext";
 
@@ -92,6 +93,7 @@ export default function LandingPage() {
       {/* Radiant Purple Cityscape & River Hero */}
       <section className="hero-section">
         <div className="hero-backdrop-vibrant" />
+        <HeroRiverFlow />
         <div className="hero-overlay" />
         <div className="hero-water-sheen" aria-hidden="true" />
         <div className="hero-particles" aria-hidden="true">

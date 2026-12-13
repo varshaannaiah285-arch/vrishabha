@@ -1,9 +1,13 @@
 from pathlib import Path
 import os
-
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BASE_DIR.parent
+
+# Load environment variables safely from .env files without overriding explicit shell env vars
+load_dotenv(BASE_DIR / ".env", override=False)
+load_dotenv(PROJECT_ROOT / ".env", override=False)
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
 UPLOADS_DIR = BASE_DIR / "uploads"
 REPORTS_UPLOADS_DIR = UPLOADS_DIR / "reports"

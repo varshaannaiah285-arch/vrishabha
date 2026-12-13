@@ -45,6 +45,23 @@ export function AuthProvider({ children }) {
     return res.user;
   }
 
+  async function verifyPhoneOtp(payload) {
+    const res = await authApi.verifyPhoneOtp(payload);
+    if (res.requires_registration) {
+      return res;
+    }
+    setStoredToken(res.access_token);
+    setUser(res.user);
+    return res;
+  }
+
+  async function completePhoneRegistration(payload) {
+    const res = await authApi.completePhoneRegistration(payload);
+    setStoredToken(res.access_token);
+    setUser(res.user);
+    return res.user;
+  }
+
   async function logout() {
     try {
       await authApi.logout();
@@ -56,7 +73,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAuthenticated: Boolean(user), login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, isAuthenticated: Boolean(user), login, register, verifyPhoneOtp, completePhoneRegistration, logout }}>
       {children}
     </AuthContext.Provider>
   );

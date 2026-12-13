@@ -47,7 +47,8 @@
     "roles": {
       "Administrator": "Administrator",
       "Municipal Authority": "Municipal Authority",
-      "Monitoring Operator": "Monitoring Operator"
+      "Monitoring Operator": "Monitoring Operator",
+      "Citizen": "Citizen"
     }
   },
   "nav": {
@@ -95,21 +96,47 @@
     "featuresTitle": "Core Intelligence Capabilities",
     "featuresSub": "Dual-mode urban drainage monitoring uniting simulated sensor corridors and sensorless citizen intelligence.",
     "features": [
-      { "title": "Intelligent Drainage Monitoring", "desc": "Track water depth, flow velocity, and blockage divergence across critical culverts." },
-      { "title": "Sensor-less Hotspot Prediction", "desc": "Assess unmonitored streets via rainfall, historical incidents, nearby drains, and citizen reports." },
-      { "title": "Urban Flood-Risk Analysis", "desc": "Transparent Low, Moderate, High, Critical, and Unknown states—never marking blind spots safe." },
-      { "title": "Interactive Geospatial Monitoring", "desc": "OpenStreetMap + Leaflet Bengaluru catchment visualization with GPS location and filters." },
-      { "title": "Multilingual Voice AI Assistant", "desc": "Ask questions by voice or text in English, Kannada, Hindi, Telugu, and Tamil." },
-      { "title": "Citizen Report Lifecycle", "desc": "Photo and audio reporting with strict Administrator-only acknowledgement and audit logs." },
-      { "title": "Automated Early-Warning Alerts", "desc": "Immediate alerts when channels exceed thresholds or sensors go offline." },
-      { "title": "Preventive Maintenance Priority", "desc": "Explainable 0–100 maintenance queue with before-and-after photo comparison." }
+      {
+        "title": "Intelligent Drainage Monitoring",
+        "desc": "Track water depth, flow velocity, and blockage divergence across critical culverts."
+      },
+      {
+        "title": "Sensor-less Hotspot Prediction",
+        "desc": "Assess unmonitored streets via rainfall, historical incidents, nearby drains, and citizen reports."
+      },
+      {
+        "title": "Urban Flood-Risk Analysis",
+        "desc": "Transparent Low, Moderate, High, Critical, and Unknown states—never marking blind spots safe."
+      },
+      {
+        "title": "Interactive Geospatial Monitoring",
+        "desc": "OpenStreetMap + Leaflet Bengaluru catchment visualization with GPS location and filters."
+      },
+      {
+        "title": "Multilingual Voice AI Assistant",
+        "desc": "Ask questions by voice or text in English, Kannada, Hindi, Telugu, and Tamil."
+      },
+      {
+        "title": "Citizen Report Lifecycle",
+        "desc": "Photo and audio reporting with strict Administrator-only acknowledgement and audit logs."
+      },
+      {
+        "title": "Automated Early-Warning Alerts",
+        "desc": "Immediate alerts when channels exceed thresholds or sensors go offline."
+      },
+      {
+        "title": "Preventive Maintenance Priority",
+        "desc": "Explainable 0–100 maintenance queue with before-and-after photo comparison."
+      }
     ],
     "aboutTitle": "Don't wait for flooding to happen. Identify the risk before it reaches the streets.",
     "aboutDesc": "Inspired by Bengaluru's Vrishabhavathi basin, VRISHABHA helps municipal authorities and citizens anticipate drainage blockages before surface flooding begins.",
     "accessDashboard": "Access VRISHABHA Dashboard",
     "contactTitle": "Contact & Prototype Info",
     "contactText": "METANOIA 2026 Hackathon Prototype • Bengaluru Urban Drainage Catchment Demo",
-    "footerCopy": "VRISHABHA — The River Then, Now & Beyond. All sensor telemetry is simulated for demonstration."
+    "footerCopy": "VRISHABHA — The River Then, Now & Beyond. All sensor telemetry is simulated for demonstration.",
+    "brandPrefix": "VRISHA",
+    "brandAccent": "BHA"
   },
   "auth": {
     "backHome": "Home",
@@ -143,7 +170,37 @@
     "errEmptyLogin": "Please enter both your email address and password.",
     "errName": "Please enter your full name.",
     "errPwWeak": "Password must be at least 8 characters and contain both letters and numbers.",
-    "errPwMatch": "Password and confirm password do not match."
+    "errPwMatch": "Password and confirm password do not match.",
+    "demoCitizen": "Demo Citizen",
+    "continueEmail": "Continue with Email",
+    "continuePhone": "Continue with Phone Number",
+    "phoneLabel": "Indian Mobile Number (+91)",
+    "phonePlaceholder": "Enter 10-digit mobile number",
+    "phoneHelper": "Receive a one-time SMS verification code on your +91 mobile number.",
+    "optionalName": "Your Full Name (for first-time users)",
+    "sendOtp": "Send Verification OTP",
+    "sendingOtp": "Sending OTP...",
+    "verifyOtpTitle": "Enter Verification OTP",
+    "otpSentTo": "OTP sent to",
+    "otpLabel": "6-Digit Verification Code",
+    "otpPlaceholder": "Enter OTP",
+    "verifyOtpBtn": "Verify & Access Dashboard",
+    "verifyingOtp": "Verifying OTP...",
+    "resendOtp": "Resend OTP",
+    "resendWait": "Resend available in",
+    "changePhone": "Change Phone Number",
+    "errInvalidPhone": "Please enter a valid 10-digit Indian mobile number starting with 6–9.",
+    "errInvalidOtp": "Please enter the numeric OTP sent to your phone.",
+    "demoPhoneBadge": "DEMO MODE (Development Only)",
+    "demoPhoneInfo": "No SMS provider is configured. Development mock OTP mode is active — generated OTPs appear on screen without sending an SMS.",
+    "smsUnavailableTitle": "SMS OTP Unavailable",
+    "demoPhoneHelper": "Development Demo Mode: enter a +91 number to generate a local test OTP (no SMS sent).",
+    "demoOtpFor": "Development OTP for",
+    "demoOtpDisplayLabel": "DEMO MODE OTP (Development Only — Not sent via SMS)",
+    "fillDemoOtp": "Fill Demo OTP",
+    "phoneVerifiedReg": "Phone number verified! Please enter your name and role to finish creating your account.",
+    "verifiedNumber": "Verified Mobile",
+    "completePhoneRegBtn": "Complete Registration & Enter Dashboard"
   },
   "dashboard": {
     "overviewTitle": "Overview Dashboard",
@@ -175,7 +232,9 @@
       "activeAlertsDesc": "Unresolved early-warning triggers",
       "pendingMaint": "Pending Maintenance",
       "pendingMaintDesc": "Open desilting & inspection tasks"
-    }
+    },
+    "recentReports": "Recent Citizen Reports",
+    "noReports": "No citizen reports submitted yet."
   },
   "map": {
     "title": "Interactive Geospatial Monitoring",
@@ -412,5 +471,113 @@
       "Where are potential drainage blockages?",
       "Which locations have no sensors but predicted risk?"
     ]
+  },
+  "voiceReport": {
+    "tabReport": "Voice Report",
+    "tabAsk": "Ask AI",
+    "title": "VRISHABHA Voice Assistant",
+    "sub": "Press microphone and describe drainage issues naturally",
+    "langActive": "Active Voice Language",
+    "startRec": "Start Voice Report",
+    "stopRec": "Stop Recording",
+    "recording": "Recording",
+    "duration": "Duration",
+    "processing": "Processing speech...",
+    "transcriptLabel": "Recognised Speech Transcript",
+    "transcriptHint": "You can review or edit your transcript before confirming",
+    "understoodHeading": "What VRISHABHA Understood",
+    "nextStepsHeading": "What Happens Next",
+    "replayVoice": "Replay Voice Response",
+    "locationHeading": "Location Identification",
+    "useGps": "Use GPS Location",
+    "gpsCaptured": "GPS Captured",
+    "gpsDenied": "GPS permission denied or unavailable. Please type or describe the street/area below.",
+    "locationPlaceholder": "Street, landmark or area (required if GPS off)",
+    "selectDrainOptional": "Match Nearest Drain (Optional / Auto)",
+    "cameraHeading": "Photo & Camera Evidence",
+    "takePhoto": "Take Photo",
+    "uploadImage": "Upload Image",
+    "capture": "Capture",
+    "retake": "Retake",
+    "removePhoto": "Remove",
+    "citizenPhotoNote": "Voice & GPS reporting active. Photo uploads and full text editing are enabled for authorised municipal staff.",
+    "submitConfirm": "Confirm & Submit Report",
+    "submitting": "Saving Report...",
+    "savedTitle": "Report Saved & Connected",
+    "reportId": "Report ID",
+    "submittedAt": "Submitted",
+    "currentStatus": "Current Status",
+    "resetNew": "New Voice Report",
+    "askStatusBtn": "Check Status via AI",
+    "noSpeechErr": "Speech could not be recognised clearly. Check microphone permission or try again.",
+    "duplicateErr": "This report was just submitted. Please check your saved Report ID below."
+  },
+  "orgAuth": {
+    "orgSwitchPrompt": "Representing an NGO, Municipal Partner, or Engineering Team?",
+    "orgLoginBtn": "Organisation Login",
+    "backToUserLogin": "Back to User Login",
+    "demoBadge": "DEMO MODE",
+    "welcomeTitle": "Welcome Back, Organisation",
+    "welcomeDesc": "Sign in to access your dedicated urban drainage partner coordination and flood-resilience dashboard.",
+    "orgName": "Organisation Name",
+    "orgEmail": "Organisation Email",
+    "switchToUser": "Back to User Login",
+    "loginBtn": "Login to Organisation Portal",
+    "loggingIn": "Signing In...",
+    "errEmptyFields": "Please enter Organisation Name, Organisation Email, and Password.",
+    "errInvalidCreds": "Invalid demo organisation credentials. Verify all three fields against the Demo Credentials panel.",
+    "forgotDemoTitle": "Demo Password Assistance",
+    "forgotDemoMsg": "This portal runs strictly in DEMO MODE. Use any of the predefined sample credentials displayed in the Demo Credentials card.",
+    "demoCredsTitle": "Demo Credentials",
+    "demoCredsDesc": "Strictly for demonstration purposes using predefined sample organisation accounts (no external or sensitive org database).",
+    "useDemoBtn": "Use Demo Account",
+    "filledBtn": "Selected"
+  },
+  "orgDash": {
+    "navOverview": "Organisation Overview",
+    "navReports": "Sample Reports",
+    "navActivities": "Recent Activities",
+    "navNotifications": "Notifications",
+    "navProfile": "Organisation Profile",
+    "portalSubtitle": "Dedicated Partner Coordination Workspace (Demo)",
+    "demoDisclaimer": "DEMO MODE: Sample statistics, partner reports, and activities shown here are fictional prototype data for hackathon demonstration.",
+    "periodWeek": "This Week",
+    "periodMonth": "This Month",
+    "periodMonsoon": "Monsoon Season",
+    "statCorridors": "Monitored Drain Nodes",
+    "statOperations": "Active Field Operations",
+    "statOperationsSub": "Scheduled desilting & sweeps",
+    "statResolved": "Resolved Partner Tasks",
+    "statAvgResp": "Avg response",
+    "statReadiness": "Corridor Readiness",
+    "statMembers": "Active staff/volunteers",
+    "chartTitle": "Partner Drainage Clearance Throughput",
+    "chartSub": "Reported vs cleared incidents (Demo Series)",
+    "chartReported": "Reported",
+    "chartCleared": "Cleared",
+    "profileTitle": "Organisation Profile",
+    "coordinatorLabel": "Coordinator",
+    "corridorLabel": "Assigned Corridor",
+    "noteLabel": "Operational Coordination Note",
+    "saveNoteBtn": "Update Demo Note",
+    "noteSaved": "Coordinator note updated for this demo session.",
+    "reportsTitle": "Assigned Sample Reports",
+    "reportsSub": "Update statuses below to simulate live partner workflow updates.",
+    "colLocation": "Location & Summary",
+    "colCategory": "Category",
+    "colSeverity": "Severity",
+    "colStatus": "Status",
+    "colActions": "Actions",
+    "actAcknowledge": "Acknowledge",
+    "actDispatch": "Dispatch Team",
+    "actComplete": "Mark Completed",
+    "activitiesTitle": "Recent Activities",
+    "entriesLabel": "entries",
+    "addActivityPlaceholder": "Log a sample field activity note...",
+    "addActivityBtn": "Add Update",
+    "activityAdded": "Demo activity entry added to timeline.",
+    "notificationsTitle": "Partner Notifications",
+    "markAllRead": "Mark All Read",
+    "markRead": "Mark as Read"
   }
 }

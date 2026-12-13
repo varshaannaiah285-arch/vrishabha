@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 import httpx
 from sqlalchemy import desc
@@ -14,6 +15,7 @@ from app.models import (
     MaintenanceTask,
     RiskAssessment,
     SensorReading,
+    User,
     WeatherSnapshot,
 )
 
@@ -31,8 +33,16 @@ _INTENT_KEYWORDS = {
         "ಸನ್ನಿವೇಶ", "ಸಿಮ್ಯುಲೇಶನ್", "परिदृश्य", "सिमुलेशन", "దృశ్యం", "సిమ్యులేషన్", "சூழ்நிலை", "சிமுலேஷன்",
     ],
     "report_ctx": [
-        "this report", "selected report", "report status", "citizen report",
-        "ಈ ವರದಿ", "यह रिपोर्ट", "ఈ నివేదిక", "இந்த புகார்",
+        "my report", "this report", "selected report", "report status", "report number", "been saved",
+        "acknowledged my report", "have you recorded", "what was recorded", "citizen report",
+        "ನನ್ನ ವರದಿ", "ಈ ವರದಿ", "ವರದಿ ಸ್ಥಿತಿ", "ವರದಿ ಸಂಖ್ಯೆ", "ಉಳಿಸಲಾಗಿದೆಯೇ", "ದಾಖಲಿಸಿದ್ದೀರಿ",
+        "मेरी रिपोर्ट", "यह रिपोर्ट", "रिपोर्ट स्थिति", "रिपोर्ट नंबर", "दर्ज किया", "सेव हुई",
+        "నా నివేదిక", "ఈ నివేదిక", "నివేదిక స్థితి", "నివేదిక సంఖ్య", "సేవ్ అయిందా", "నమోదు",
+        "என் புகார்", "இந்த புகார்", "புகார் நிலை", "புகார் எண்", "சேமிக்கப்பட்டதா", "பதிவு",
+    ],
+    "risk_meaning": [
+        "what does this risk", "risk percentage mean", "percentage mean",
+        "ಶೇಕಡಾವಾರು ಅರ್ಥ", "अर्थ क्या है", "ప్రమాద శాతం అంటే", "சதவீதம் என்றால்",
     ],
     "alert_ctx": [
         "this alert", "selected alert", "alert significance",
@@ -95,6 +105,8 @@ def _collect_live_context(
     focus_alert_id: int | None = None,
     current_view: str | None = None,
     active_scenario: dict[str, Any] | None = None,
+    current_user: User | None = None,
+    message: str = "",
 ) -> dict[str, Any]:
     drains = db.query(Drain).order_by(Drain.id.asc()).all()
     drain_items = []
@@ -147,18 +159,43 @@ def _collect_live_context(
     weather = db.query(WeatherSnapshot).order_by(desc(WeatherSnapshot.recorded_at)).first()
 
     focus_report = None
+    r_obj = None
+    m_code = re.search(r"RPT-(\d+)", message.upper())
     if focus_report_id:
         r_obj = db.query(CitizenReport).filter(CitizenReport.id == focus_report_id).first()
-        if r_obj:
-            focus_report = {
-                "code": r_obj.report_code or f"RPT-{r_obj.id:04d}",
-                "location": r_obj.location_text,
-                "status": r_obj.status,
-                "severity": r_obj.severity_reported,
-                "drain_id": r_obj.drain_id,
-                "description": r_obj.description,
-                "assigned_authority": r_obj.assigned_authority,
-            }
+    elif m_code:
+        r_obj = db.query(CitizenReport).filter(CitizenReport.id == int(m_code.group(1))).first()
+    elif current_user is not None:
+        r_obj = (
+            db.query(CitizenReport)
+            .filter(CitizenReport.submitted_by_user_id == current_user.id)
+            .order_by(desc(CitizenReport.created_at), desc(CitizenReport.id))
+            .first()
+        )
+    if r_obj is None and (not current_user or current_user.role != "Citizen"):
+        r_obj = db.query(CitizenReport).order_by(desc(CitizenReport.created_at), desc(CitizenReport.id)).first()
+
+    # Enforce report visibility: Citizen users may only view their own submitted reports
+    if r_obj and current_user and current_user.role == "Citizen" and r_obj.submitted_by_user_id != current_user.id:
+        r_obj = None
+
+    if r_obj:
+        focus_report = {
+            "id": r_obj.id,
+            "code": r_obj.report_code or f"RPT-{r_obj.id:04d}",
+            "location": r_obj.location_text,
+            "status": r_obj.status,
+            "severity": r_obj.severity_reported,
+            "drain_id": r_obj.drain_id,
+            "description": r_obj.voice_transcript or r_obj.description,
+            "language": r_obj.language or "en",
+            "assigned_authority": r_obj.assigned_authority,
+            "acknowledged_by": r_obj.acknowledged_by,
+            "acknowledged_at": r_obj.acknowledged_at.isoformat() if r_obj.acknowledged_at else None,
+            "resolved_by": r_obj.resolved_by,
+            "resolution_notes": r_obj.resolution_notes,
+            "created_at": r_obj.created_at.strftime("%Y-%m-%d %H:%M UTC"),
+        }
 
     focus_alert = None
     if focus_alert_id:
@@ -205,11 +242,12 @@ def _detect_intent(
     if not matched_drain and ctx.get("focus_drain_id"):
         matched_drain = next((d for d in drains if d["id"] == ctx["focus_drain_id"]), None)
 
+    if re.search(r"RPT-\d+", q.upper()) or ("status" in q and "report" in q):
+        return "report_ctx", matched_drain
+
     for intent, words in _INTENT_KEYWORDS.items():
         if any(w in q for w in words):
             if intent == "scenario" and not ctx.get("active_scenario"):
-                continue
-            if intent == "report_ctx" and not ctx.get("focus_report"):
                 continue
             if intent == "alert_ctx" and not ctx.get("focus_alert"):
                 continue
@@ -299,17 +337,47 @@ def _format_grounded_response(
     rain = ctx["rainfall_mm_hr"]
     top_node = top_maint[0] if top_maint else None
 
+    if intent == "report_ctx" and not ctx.get("focus_report"):
+        no_rep = {
+            "kn": "ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಉಳಿಸಿದ ವರದಿ ಕಂಡುಬಂದಿಲ್ಲ. ಮೈಕ್ರೋಫೋನ್ ಒತ್ತಿ ನಿಮ್ಮ ದೂರು ದಾಖಲಿಸಿ.",
+            "hi": "आपके खाते में अभी कोई सहेजी गई रिपोर्ट नहीं मिली। कृपया माइक दबाकर अपनी रिपोर्ट दर्ज करें।",
+            "te": "మీ ఖాతాలో ఇంకా సేవ్ చేసిన నివేదిక ఏదీ కనుగొనబడలేదు. దయచేసి మైక్ నొక్కి నివేదిక నమోదు చేయండి.",
+            "ta": "உங்கள் கணக்கில் இன்னும் சேமிக்கப்பட்ட புகார் எதுவும் இல்லை. தயவுசெய்து மைக் அழுத்தி புகாரைப் பதிவு செய்யுங்கள்.",
+            "en": "No saved report was found for your account yet. Press the microphone on Overview to submit a voice report.",
+        }
+        return no_rep.get(lang, no_rep["en"])
+
     if intent == "report_ctx" and ctx.get("focus_report"):
         rep = ctx["focus_report"]
+        ack_txt_en = f"Acknowledged by {rep['acknowledged_by']}." if rep.get("acknowledged_by") else "Not yet acknowledged by an Administrator; awaiting review."
+        ack_txt_kn = f"ನಿರ್ವಾಹಕ {rep['acknowledged_by']} ಅವರಿಂದ ಅಂಗೀಕರಿಸಲಾಗಿದೆ." if rep.get("acknowledged_by") else "ಇನ್ನೂ ನಿರ್ವಾಹಕರಿಂದ ಅಂಗೀಕರಿಸಲ್ಪಟ್ಟಿಲ್ಲ; ಪರಿಶೀಲನೆ ಬಾಕಿ ಇದೆ."
+        ack_txt_hi = f"प्रशासक {rep['acknowledged_by']} द्वारा स्वीकार किया गया।" if rep.get("acknowledged_by") else "अभी प्रशासक द्वारा स्वीकार नहीं किया गया है; समीक्षा लंबित है।"
+        ack_txt_te = f"అడ్మిన్ {rep['acknowledged_by']} గారు ఆమోదించారు." if rep.get("acknowledged_by") else "ఇంకా అడ్మిన్ ఆమోదించలేదు; సమీక్షలో ఉంది."
+        ack_txt_ta = f"நிர்வாகி {rep['acknowledged_by']} அங்கீகரித்துள்ளார்." if rep.get("acknowledged_by") else "இன்னும் நிர்வாகி அங்கீகரிக்கவில்லை; பரிசீலனையில் உள்ளது."
+
         if lang == "kn":
-            return f"ವರದಿ {rep['code']} ({rep['location']}) ಪ್ರಸ್ತುತ '{rep['status']}' ಸ್ಥಿತಿಯಲ್ಲಿದೆ (ತೀವ್ರತೆ: {rep['severity']}). ವಿವರ: {rep['description']}. ಕ್ರಮ: ನಿರ್ವಹಣಾ ತಂಡಕ್ಕೆ ({rep['assigned_authority'] or 'ಬಾಕಿ'}) ನಿಯೋಜಿಸಿ ಮತ್ತು ಸ್ಥಳ ಪರಿಶೀಲಿಸಿ."
+            return f"ವರದಿ ಸಂಖ್ಯೆ {rep['code']} ({rep['location']}, {rep['created_at']}) ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿ ಉಳಿಸಲಾಗಿದೆ. ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ: '{rep['status']}' (ತೀವ್ರತೆ: {rep['severity']}). ದಾಖಲಾದ ವಿವರ: \"{rep['description']}\". {ack_txt_kn} ನಿಯೋಜಿತ ತಂಡ: {rep['assigned_authority'] or 'ಇನ್ನೂ ನಿಯೋಜಿಸಿಲ್ಲ'}."
         if lang == "hi":
-            return f"रिपोर्ट {rep['code']} ({rep['location']}) अभी '{rep['status']}' स्थिति में है (गंभीरता: {rep['severity']})। विवरण: {rep['description']}। कार्रवाई: फील्ड टीम ({rep['assigned_authority'] or 'लंबित'}) को भेजकर जांच कराएं।"
+            return f"रिपोर्ट नंबर {rep['code']} ({rep['location']}, {rep['created_at']}) डेटाबेस में सुरक्षित है। वर्तमान स्थिति: '{rep['status']}' (गंभीरता: {rep['severity']})। दर्ज विवरण: \"{rep['description']}\"। {ack_txt_hi} नियुक्त टीम: {rep['assigned_authority'] or 'लंबित'}।"
         if lang == "te":
-            return f"నివేదిక {rep['code']} ({rep['location']}) ప్రస్తుతం '{rep['status']}' స్థితిలో ఉంది (తీవ్రత: {rep['severity']}). వివరాలు: {rep['description']}. తక్షణ చర్య: ఫీల్డ్ బృందానికి ({rep['assigned_authority'] or 'పెండింగ్'}) కేటాయించి తనిఖీ చేయండి."
+            return f"నివేదిక సంఖ్య {rep['code']} ({rep['location']}, {rep['created_at']}) డేటాబేస్‌లో సేవ్ చేయబడింది. ప్రస్తుత స్థితి: '{rep['status']}' (తీవ్రత: {rep['severity']}). నమోదు చేసిన వివరాలు: \"{rep['description']}\". {ack_txt_te} కేటాయించిన బృందం: {rep['assigned_authority'] or 'ఇంకా కేటాయించలేదు'}."
         if lang == "ta":
-            return f"புகார் {rep['code']} ({rep['location']}) தற்போது '{rep['status']}' நிலையில் உள்ளது (தீவிரம்: {rep['severity']}). விவரம்: {rep['description']}. நடவடிக்கை: பராமரிப்பு குழுவை ({rep['assigned_authority'] or 'நிலுவை'}) அனுப்பி ஆய்வு செய்யவும்."
-        return f"Report {rep['code']} at {rep['location']} is currently '{rep['status']}' (severity: {rep['severity']}). Details: {rep['description']}. Recommended action: verify site blockage and assign/track crew ({rep['assigned_authority'] or 'unassigned'})."
+            return f"புகார் எண் {rep['code']} ({rep['location']}, {rep['created_at']}) தரவுத்தளத்தில் சேமிக்கப்பட்டுள்ளது. தற்போதைய நிலை: '{rep['status']}' (தீவிரம்: {rep['severity']}). பதிவு செய்யப்பட்ட விவரம்: \"{rep['description']}\". {ack_txt_ta} ஒதுக்கப்பட்ட குழு: {rep['assigned_authority'] or 'நிலுவையில்'}."
+        return f"Report {rep['code']} ({rep['location']}, saved {rep['created_at']}) is confirmed in the database. Current status: '{rep['status']}' (severity: {rep['severity']}). Recorded transcript/details: \"{rep['description']}\". {ack_txt_en} Assigned team: {rep['assigned_authority'] or 'Pending admin assignment'}."
+
+    if intent == "risk_meaning":
+        target = matched_drain or (top_maint[0] if top_maint else None)
+        score = target["risk_score"] if target and target["risk_score"] is not None else 50
+        name_txt = f"{target['id']} ({target['zone']})" if target else "VRISHABHA"
+        if lang == "kn":
+            return f"{name_txt} ಅಪಾಯದ ಶೇಕಡಾವಾರು ({score}%) ಎಂದರೆ ನೀರಿನ ಮಟ್ಟ, ಹರಿವಿನ ಇಳಿಕೆ, ಮಳೆ ಮತ್ತು ನಾಗರಿಕ ವರದಿಗಳ ಆಧಾರದ ಮೇಲೆ ಉಕ್ಕಿ ಹರಿಯುವ ಅಥವಾ ತಡೆಯಾಗುವ ಸಾಧ್ಯತೆ. 0–34% ಕಡಿಮೆ, 35–59% ಮಧ್ಯಮ, 60–79% ಹೆಚ್ಚು ಮತ್ತು 80%+ ಗಂಭೀರ ಹಂತವಾಗಿದೆ."
+        if lang == "hi":
+            return f"{name_txt} का जोखिम प्रतिशत ({score}%) जल स्तर, प्रवाह में कमी, वर्षा और नागरिक रिपोर्ट के आधार पर जलभराव की संभावना को दर्शाता है। 0–34% कम, 35–59% मध्यम, 60–79% उच्च और 80%+ गंभीर स्तर है।"
+        if lang == "te":
+            return f"{name_txt} యొక్క ప్రమాద శాతం ({score}%) నీటి మట్టం, ప్రవాహ తగ్గుదల, వర్షం మరియు పౌర నివేదికల ఆధారంగా నీరు నిలిచే సంభావ్యతను చూపుతుంది. 0–34% తక్కువ, 35–59% మధ్యస్థం, 60–79% అధికం, 80%+ తీవ్ర స్థాయి."
+        if lang == "ta":
+            return f"{name_txt} அபாய சதவீதம் ({score}%) நீர் மட்டம், ஓட்டக் குறைவு, மழை மற்றும் குடிமக்கள் புகார்கள் அடிப்படையில் நீர் தேங்கும் வாய்ப்பைக் குறிக்கிறது. 0–34% குறைவு, 35–59% நடுத்தரம், 60–79% அதிகம், 80%+ அவசர நிலை."
+        return f"The risk percentage ({score}% at {name_txt}) estimates drainage surcharge or blockage likelihood from water level, flow, rainfall, and citizen reports: 0–34% Low, 35–59% Moderate, 60–79% High (dispatch inspection), and 80%+ Critical (immediate clearing & dewatering)."
 
     if intent == "alert_ctx" and ctx.get("focus_alert"):
         al = ctx["focus_alert"]
@@ -381,13 +449,13 @@ def _format_grounded_response(
     if intent == "maintenance":
         first_action = top_node["recommended_action"] if top_node else "Inspect priority nodes."
         if lang == "kn":
-            return f"ನಗರಸಭೆ ತಂಡ ಮೊದಲು {maint_str} ಸ್ಥಳಗಳತ್ತ ಗಮನಹರಿಸಬೇಕು. ಬಾಕಿ ಕಾರ್ಯಗಳು: {len(ctx['pending_tasks'])}, ಇತ್ತೀಚಿನ ವರದಿಗಳು: {rep_str}. ತುರ್ತು ಕ್ರಮ: {first_action}"
+            return f"ನಗರಸಭೆ ತಂಡ ಮೊದಲು {maint_str} ಸ್ಥಳಗಳತ್ತ ಗಮನಹರಿಸಬೇಕು. ಬಾಕಿ ಕಾರ್ಯಗಳು: {len(ctx['pending_tasks'])}, ಇತ್ತೀಚಿನ ವರದಿಗಳು: {rep_str}. ತುರ್ತು ಕ್ರಮ: ತಡೆ ತೆರವುಗೊಳಿಸಿ, ಹೂಳು ತೆಗೆಯಿರಿ ಮತ್ತು ನೀರಿನ ಮಟ್ಟವನ್ನು ಪರಿಶೀಲಿಸಿ."
         if lang == "hi":
-            return f"नगरपालिका टीम को सबसे पहले {maint_str} पर ध्यान देना चाहिए। लंबित कार्य: {len(ctx['pending_tasks'])}, हाल की रिपोर्टें: {rep_str}। तत्काल कदम: {first_action}"
+            return f"नगरपालिका टीम को सबसे पहले {maint_str} पर ध्यान देना चाहिए। लंबित कार्य: {len(ctx['pending_tasks'])}, हाल की रिपोर्टें: {rep_str}। तत्काल कदम: नाले की जाली साफ करें, गाद निकालें और प्रवाह बहाल करें।"
         if lang == "te":
-            return f"మున్సిపల్ బృందం ముందుగా {maint_str} ప్రాంతాలపై దృష్టి పెట్టాలి. పెండింగ్ పనులు: {len(ctx['pending_tasks'])}, ఇటీవలి నివేదికలు: {rep_str}. తక్షణ చర్య: {first_action}"
+            return f"మున్సిపల్ బృందం ముందుగా {maint_str} ప్రాంతాలపై దృష్టి పెట్టాలి. పెండింగ్ పనులు: {len(ctx['pending_tasks'])}, ఇటీవలి నివేదికలు: {rep_str}. తక్షణ చర్య: అడ్డంకులు తొలగించి, పూడిక తీసి ప్రవాహాన్ని పునరుద్ధరించండి."
         if lang == "ta":
-            return f"நகராட்சி குழு முதலில் {maint_str} இடங்களில் கவனம் செலுத்த வேண்டும். நிலுவை பணிகள்: {len(ctx['pending_tasks'])}, சமீபத்திய புகார்கள்: {rep_str}. உடனடி நடவடிக்கை: {first_action}"
+            return f"நகராட்சி குழு முதலில் {maint_str} இடங்களில் கவனம் செலுத்த வேண்டும். நிலுவை பணிகள்: {len(ctx['pending_tasks'])}, சமீபத்திய புகார்கள்: {rep_str}. உடனடி நடவடிக்கை: வடிகால் அடைப்பை நீக்கி வண்டலை அகற்றி நீரோட்டத்தை சீராக்கவும்."
         return f"Municipal crews should act first on {maint_str} (0–100 priority). Pending tasks: {len(ctx['pending_tasks'])}; recent citizen reports: {rep_str}. Immediate step: {first_action}"
 
     if intent == "rainfall":
@@ -495,6 +563,7 @@ async def answer_assistant_query(
     focus_alert_id: int | None = None,
     current_view: str | None = None,
     active_scenario: dict[str, Any] | None = None,
+    current_user: User | None = None,
 ) -> dict[str, Any]:
     lang = detect_script_language(message, fallback=language)
     ctx = _collect_live_context(
@@ -504,6 +573,8 @@ async def answer_assistant_query(
         focus_alert_id=focus_alert_id,
         current_view=current_view,
         active_scenario=active_scenario,
+        current_user=current_user,
+        message=message,
     )
     intent, matched_drain = _detect_intent(message, ctx["drains"], ctx)
 

@@ -49,7 +49,7 @@ const NAV_ITEMS = [
 ];
 
 const RISK_COLORS = {
-  low: "#34D399",
+  low: "#38BDF8",
   moderate: "#FBBF24",
   high: "#FB923C",
   critical: "#F87171",
@@ -61,12 +61,12 @@ function CircularRiskRing({ percent = 0, status = "moderate", label }) {
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
   const offset = circumference - (clamped / 100) * circumference;
-  const color = RISK_COLORS[status] || "#18D6D0";
+  const color = RISK_COLORS[status] || "#A98BFF";
 
   return (
     <div style={{ position: "relative", width: 128, height: 128, flexShrink: 0 }}>
       <svg width="128" height="128" viewBox="0 0 128 128">
-        <circle cx="64" cy="64" r={radius} fill="none" stroke="rgba(24,214,208,0.14)" strokeWidth="11" />
+        <circle cx="64" cy="64" r={radius} fill="none" stroke="rgba(169,139,255,0.22)" strokeWidth="11" />
         <circle
           cx="64"
           cy="64"
@@ -187,12 +187,12 @@ export default function DashboardPage() {
   });
 
   const metricCards = [
-    { label: t("dashboard.metrics.totalDrains"), value: metrics.total_drains ?? "--", desc: t("dashboard.metrics.totalDrainsDesc"), icon: Droplets, accent: "#18D6D0" },
-    { label: t("dashboard.metrics.sensorMonitored"), value: metrics.sensor_monitored ?? "--", desc: t("dashboard.metrics.sensorMonitoredDesc"), icon: Activity, accent: "#168BC4", simulated: true },
+    { label: t("dashboard.metrics.totalDrains"), value: metrics.total_drains ?? "--", desc: t("dashboard.metrics.totalDrainsDesc"), icon: Droplets, accent: "#A98BFF" },
+    { label: t("dashboard.metrics.sensorMonitored"), value: metrics.sensor_monitored ?? "--", desc: t("dashboard.metrics.sensorMonitoredDesc"), icon: Activity, accent: "#38BDF8", simulated: true },
     { label: t("dashboard.metrics.hotspots"), value: metrics.potential_blockage_hotspots ?? "--", desc: t("dashboard.metrics.hotspotsDesc"), icon: Flame, accent: "#FB923C" },
     { label: t("dashboard.metrics.highRisk"), value: metrics.high_risk_locations ?? "--", desc: t("dashboard.metrics.highRiskDesc"), icon: ShieldAlert, accent: "#F87171" },
     { label: t("dashboard.metrics.activeAlerts"), value: metrics.active_alerts ?? "--", desc: t("dashboard.metrics.activeAlertsDesc"), icon: AlertTriangle, accent: "#FBBF24" },
-    { label: t("dashboard.metrics.pendingMaint"), value: metrics.pending_maintenance ?? "--", desc: t("dashboard.metrics.pendingMaintDesc"), icon: Wrench, accent: "#A78BFA" },
+    { label: t("dashboard.metrics.pendingMaint"), value: metrics.pending_maintenance ?? "--", desc: t("dashboard.metrics.pendingMaintDesc"), icon: Wrench, accent: "#D9BFFF" },
   ];
 
   const miniSeries = (charts.telemetry_series || []).slice(trendWindow === "24h" ? -8 : trendWindow === "7d" ? -14 : -20);
@@ -222,9 +222,9 @@ export default function DashboardPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {/* Risk Overview Card with Circular Progress Indicator + Rainfall & Water-Level Mini-Trend */}
             <div className="glass-card" style={{ padding: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <h3 style={{ fontSize: "1rem" }}>{t("dashboard.riskOverview")}</h3>
-                <div className="lang-pills">
+                <div className="lang-pills" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
                   {["24h", "7d", "30d"].map((w) => (
                     <button key={w} type="button" className={`lang-pill-btn ${trendWindow === w ? "active" : ""}`} onClick={() => setTrendWindow(w)}>
                       {w}
@@ -245,9 +245,9 @@ export default function DashboardPage() {
                     <LineChart data={miniSeries}>
                       <XAxis dataKey="drain_id" hide />
                       <YAxis hide />
-                      <Tooltip contentStyle={{ background: "#061F2C", border: "1px solid #18D6D0", borderRadius: 8, fontSize: 11 }} />
-                      <Line type="monotone" dataKey="rainfall_mm_hr" name={t("dashboard.rainfallTrend")} stroke="#168BC4" strokeWidth={2} dot={false} />
-                      <Line type="monotone" dataKey="water_level_cm" name={t("dashboard.waterLevelTrend")} stroke="#18D6D0" strokeWidth={2} dot={false} />
+                      <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, fontSize: 11, color: "#FFFFFF" }} />
+                      <Line type="monotone" dataKey="rainfall_mm_hr" name={t("dashboard.rainfallTrend")} stroke="#38BDF8" strokeWidth={2.2} dot={false} />
+                      <Line type="monotone" dataKey="water_level_cm" name={t("dashboard.waterLevelTrend")} stroke="#B65CFF" strokeWidth={2.2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -298,6 +298,44 @@ export default function DashboardPage() {
                 ))}
                 {!(activity.alerts || []).length && (
                   <div style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{t("dashboard.noAlerts")}</div>
+                )}
+              </div>
+            </div>
+
+            {/* Recent Citizen Reports Card (connected to Voice Reporting) */}
+            <div className="glass-card" style={{ padding: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <h3 style={{ fontSize: "1rem" }}>{t("dashboard.recentReports")}</h3>
+                <button className="btn btn-ghost btn-sm" onClick={() => navigate("/dashboard/reports")}>
+                  {t("common.viewAll")} &rarr;
+                </button>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {(reports || []).slice(0, 3).map((rep) => (
+                  <div
+                    key={rep.id}
+                    className="activity-item"
+                    style={{ padding: "8px 10px", cursor: "pointer" }}
+                    onClick={() => {
+                      setSelectedReportId(rep.id);
+                      if (rep.drain_id) setSelectedDrainId(rep.drain_id);
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                      <strong style={{ fontSize: "0.82rem" }}>
+                        {rep.report_code} &bull; {rep.location_text}
+                      </strong>
+                      <span className="pill" style={{ fontSize: "0.64rem", padding: "1px 7px" }}>
+                        {t(`common.reportStatus.${rep.status}`, rep.status)}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "0.72rem", color: "var(--muted)", marginTop: 2 }}>
+                      {rep.issue_type.replaceAll("_", " ")} &bull; {(rep.language || "en").toUpperCase()} &bull; {new Date(rep.created_at).toLocaleTimeString(localeTag, { hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                  </div>
+                ))}
+                {!(reports || []).length && (
+                  <div style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{t("dashboard.noReports")}</div>
                 )}
               </div>
             </div>
@@ -405,7 +443,7 @@ export default function DashboardPage() {
                     {t(item.labelKey)}
                   </span>
                   {item.id === "alerts" && (metrics.active_alerts || 0) > 0 && (
-                    <span className="pill" style={{ background: "#F87171", color: "#04151E", padding: "1px 6px", fontSize: "0.66rem" }}>
+                    <span className="pill" style={{ background: "#F87171", color: "#100B24", padding: "1px 6px", fontSize: "0.66rem" }}>
                       {metrics.active_alerts}
                     </span>
                   )}
@@ -417,8 +455,8 @@ export default function DashboardPage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {/* Subtle Bengaluru Vidhana Soudha illustration at bottom of sidebar */}
-          <svg viewBox="0 0 200 48" width="100%" height="44" fill="none" style={{ opacity: 0.35 }} aria-hidden="true">
-            <path d="M8 44H192M24 44V28H58V20H82L100 8L118 20H142V28H176V44M70 44V28M130 44V28M100 8V3" stroke="#18D6D0" strokeWidth="1.4" />
+          <svg viewBox="0 0 200 48" width="100%" height="44" fill="none" style={{ opacity: 0.48 }} aria-hidden="true">
+            <path d="M8 44H192M24 44V28H58V20H82L100 8L118 20H142V28H176V44M70 44V28M130 44V28M100 8V3" stroke="#A98BFF" strokeWidth="1.4" />
           </svg>
           <button className="side-link" style={{ color: "#FECACA" }} onClick={handleLogout}>
             <span className="side-link-left">
@@ -521,11 +559,17 @@ export default function DashboardPage() {
         </main>
       </div>
 
-      {/* 3. RIGHT-SIDE PERSISTENT MULTILINGUAL AI ASSISTANT */}
+      {/* 3. RIGHT-SIDE PERSISTENT MULTILINGUAL VOICE & AI ASSISTANT */}
       <AIAssistantView
+        user={profileUser}
+        drains={drains}
         isDocked
         isOpenMobile={aiMobileOpen}
         onCloseMobile={() => setAiMobileOpen(false)}
+        onReportSubmitted={async (res) => {
+          if (res?.report?.id) setSelectedReportId(res.report.id);
+          await loadDashboard();
+        }}
         contextData={{
           selectedDrainId,
           selectedReportId,

@@ -98,6 +98,9 @@ if DIST_DIR.exists():
     @app.get("/login", include_in_schema=False)
     @app.get("/register", include_in_schema=False)
     @app.get("/forgot-password", include_in_schema=False)
+    @app.get("/org-login", include_in_schema=False)
+    @app.get("/org-dashboard", include_in_schema=False)
+    @app.get("/org-dashboard/{subpath:path}", include_in_schema=False)
     @app.get("/dashboard", include_in_schema=False)
     @app.get("/dashboard/{subpath:path}", include_in_schema=False)
     def serve_spa(subpath: str = ""):

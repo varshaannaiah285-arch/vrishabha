@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -23,9 +23,13 @@ const FEATURE_ICONS = [Droplets, Radar, ShieldAlert, MapPin, Bot, MessageSquareW
 const STAGE_THUMBS = ["/river-then.jpg", "/river-now.jpg", "/journey-intel.jpg", "/journey-beyond.jpg"];
 
 export default function LandingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    document.title = `${t("common.brand")} — ${t("common.subtitle")}`;
+  }, [i18n.language, t]);
 
   const features = t("landing.features", { returnObjects: true }) || [];
   const stages = [
@@ -45,7 +49,7 @@ export default function LandingPage() {
           </a>
 
           <nav className="nav-links" aria-label="Primary Navigation">
-            <a href="#home">{t("nav.home")}</a>
+            <a href="#home" className="nav-active">{t("nav.home")}</a>
             <a href="#features">{t("nav.features")}</a>
             <a href="#about">{t("nav.about")}</a>
             <Link to={isAuthenticated ? "/dashboard" : "/login"}>{t("nav.dashboard")}</Link>
@@ -85,51 +89,73 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* Split-Background Hero: River Then & Now */}
+      {/* Radiant Purple Cityscape & River Hero */}
       <section className="hero-section">
-        <div className="hero-split">
-          <div className="hero-pane-then" />
-          <div className="hero-pane-now" />
-        </div>
+        <div className="hero-backdrop-vibrant" />
         <div className="hero-overlay" />
+        <div className="hero-water-sheen" aria-hidden="true" />
+        <div className="hero-particles" aria-hidden="true">
+          <span /><span /><span /><span /><span /><span /><span /><span />
+        </div>
 
         <div className="hero-side-badge left">
-          <strong style={{ color: "var(--aqua)" }}>{t("landing.thenTitle")}</strong>
-          <div style={{ color: "var(--muted)" }}>{t("landing.thenSub")}</div>
+          <strong style={{ color: "#FFFFFF" }}>{t("landing.thenTitle")}</strong>
+          <div style={{ color: "#EAE0FF" }}>{t("landing.thenSub")}</div>
         </div>
 
         <div className="hero-side-badge right">
-          <strong style={{ color: "var(--aqua)" }}>{t("landing.nowTitle")}</strong>
-          <div style={{ color: "var(--muted)" }}>{t("landing.nowSub")}</div>
+          <strong style={{ color: "#FFFFFF" }}>{t("landing.nowTitle")}</strong>
+          <div style={{ color: "#EAE0FF" }}>{t("landing.nowSub")}</div>
         </div>
 
         <div className="container hero-center">
-          {/* Subtle Vidhana Soudha architectural silhouette watermark */}
-          <svg width="160" height="36" viewBox="0 0 180 40" fill="none" style={{ opacity: 0.52, marginBottom: 4 }} aria-hidden="true">
-            <path d="M10 38H170M25 38V24H55V16H78L90 6L102 16H125V24H155V38M65 38V24M115 38V24M90 6V2" stroke="#18D6D0" strokeWidth="1.5" strokeLinecap="round" />
+          {/* Crisp Vidhana Soudha architectural silhouette crest */}
+          <svg className="hero-anim-1" width="164" height="38" viewBox="0 0 180 40" fill="none" style={{ opacity: 0.92, marginBottom: 4 }} aria-hidden="true">
+            <path d="M10 38H170M25 38V24H55V16H78L90 6L102 16H125V24H155V38M65 38V24M115 38V24M90 6V2" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" />
           </svg>
 
-          <div>
-            <span className="pill pill-aqua">{t("landing.heroBadge")}</span>
+          <div className="hero-anim-1">
+            <span className="pill hero-badge-pill">{t("landing.heroBadge")}</span>
           </div>
-          <h1 className="hero-title">VRISHABHA</h1>
-          <p className="hero-tagline">&ldquo;{t("common.tagline")}&rdquo;</p>
-          <p className="hero-desc">{t("landing.heroDesc")}</p>
+          <h1 className="hero-title hero-anim-2">
+            {t("landing.brandPrefix")}<span className="hero-title-accent">{t("landing.brandAccent")}</span>
+          </h1>
+          <p className="hero-tagline hero-anim-3">&ldquo;{t("common.tagline")}&rdquo;</p>
+          <p className="hero-desc hero-anim-4">{t("landing.heroDesc")}</p>
 
-          <div className="hero-cta-row">
-            <a href="#journey" className="btn btn-aqua">
+          <div className="hero-cta-row hero-anim-5">
+            <a href="#journey" className="btn hero-btn-primary">
               {t("landing.exploreVrishabha")} <ArrowRight size={16} />
             </a>
-            <Link to={isAuthenticated ? "/dashboard" : "/login"} className="btn btn-outline">
+            <Link to={isAuthenticated ? "/dashboard" : "/login"} className="btn hero-btn-secondary">
               <Activity size={16} /> {t("landing.exploreDashboard")}
             </Link>
           </div>
         </div>
 
-        {/* Flowing Aqua River-Wave Bottom Edge */}
-        <svg className="hero-wave" viewBox="0 0 1440 72" preserveAspectRatio="none" height="62" aria-hidden="true">
-          <path d="M0,38 C320,76 620,4 980,44 C1180,64 1340,36 1440,22 L1440,72 L0,72 Z" fill="#061F2C" />
-          <path d="M0,36 C320,74 620,2 980,42 C1180,62 1340,34 1440,20" fill="none" stroke="#18D6D0" strokeOpacity="0.65" strokeWidth="2.2" />
+        {/* Continuous Flowing Translucent Lavender Silk Waves */}
+        <svg className="hero-wave hero-wave-back" viewBox="0 0 1440 120" preserveAspectRatio="none" height="106" aria-hidden="true">
+          <defs>
+            <linearGradient id="river-wave-back-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="rgba(169, 139, 255, 0.42)" />
+              <stop offset="50%" stopColor="rgba(255, 255, 255, 0.24)" />
+              <stop offset="100%" stopColor="rgba(182, 92, 255, 0.46)" />
+            </linearGradient>
+          </defs>
+          <path d="M0,54 C260,8 560,96 890,46 C1130,10 1320,76 1440,42 L1440,120 L0,120 Z" fill="url(#river-wave-back-fill)" />
+          <path d="M0,54 C260,8 560,96 890,46 C1130,10 1320,76 1440,42" fill="none" stroke="rgba(255, 255, 255, 0.62)" strokeWidth="1.8" />
+        </svg>
+
+        <svg className="hero-wave hero-wave-front" viewBox="0 0 1440 96" preserveAspectRatio="none" height="84" aria-hidden="true">
+          <defs>
+            <linearGradient id="river-wave-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#D9BFFF" />
+              <stop offset="50%" stopColor="#FFFFFF" />
+              <stop offset="100%" stopColor="#B65CFF" />
+            </linearGradient>
+          </defs>
+          <path d="M0,50 C320,88 640,12 980,52 C1180,74 1340,44 1440,30 L1440,96 L0,96 Z" fill="#100B24" />
+          <path d="M0,48 C320,86 640,10 980,50 C1180,72 1340,42 1440,28" fill="none" stroke="url(#river-wave-stroke)" strokeOpacity="0.92" strokeWidth="2.4" />
         </svg>
       </section>
 

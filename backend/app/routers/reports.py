@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 import uuid
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
@@ -18,6 +19,7 @@ from app.models import (
     Drain,
     MaintenanceTask,
     ReportAuditLog,
+    ReportImage,
     RiskAssessment,
     User,
 )
@@ -27,9 +29,10 @@ from app.schemas import (
     ReportAuditLogOut,
     ReportStatusUpdateRequest,
 )
-from app.services.auth import require_admin
+from app.services.auth import get_optional_current_user, require_admin
 from app.services.intelligence import assess_all_drains, assess_drain, find_nearest_drain
 from app.services.serializers import serialize_assessment
+from app.services.voice_reporting import analyze_uploaded_images
 
 router = APIRouter(prefix="/api/reports", tags=["Citizen Reports"])
 
@@ -101,6 +104,23 @@ def _serialize_report(db: Session, report: CitizenReport) -> CitizenReportOut:
         .order_by(ReportAuditLog.created_at.asc(), ReportAuditLog.id.asc())
         .all()
     )
+    image_rows = (
+        db.query(ReportImage)
+        .filter(ReportImage.report_id == report.id)
+        .order_by(ReportImage.id.asc())
+        .all()
+    )
+    image_urls = [img.file_url for img in image_rows]
+    if report.photo_url and report.photo_url not in image_urls:
+        image_urls.insert(0, report.photo_url)
+
+    parsed_analysis = None
+    if report.image_analysis_json:
+        try:
+            parsed_analysis = json.loads(report.image_analysis_json)
+        except json.JSONDecodeError:
+            parsed_analysis = None
+
     return CitizenReportOut(
         id=report.id,
         report_code=report.report_code or f"RPT-{report.id:04d}",
@@ -117,10 +137,14 @@ def _serialize_report(db: Session, report: CitizenReport) -> CitizenReportOut:
         severity_reported=report.severity_reported,
         description=report.description,
         voice_transcript=report.voice_transcript,
-        photo_url=report.photo_url,
+        normalised_description=report.normalised_description,
+        photo_url=report.photo_url or (image_urls[0] if image_urls else None),
+        image_urls=image_urls,
         audio_url=report.audio_url,
+        image_analysis=parsed_analysis,
         language=report.language or "en",
         status=report.status,
+        submitted_by_user_id=report.submitted_by_user_id,
         assigned_authority=report.assigned_authority,
         acknowledged_by=report.acknowledged_by,
         acknowledged_at=report.acknowledged_at,
@@ -142,9 +166,12 @@ def list_reports(
     location: str | None = Query(default=None),
     date_from: str | None = Query(default=None),
     date_to: str | None = Query(default=None),
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     query = db.query(CitizenReport).order_by(desc(CitizenReport.created_at), desc(CitizenReport.id))
+    if current_user and current_user.role == "Citizen":
+        query = query.filter(CitizenReport.submitted_by_user_id == current_user.id)
     if drain_id:
         query = query.filter(CitizenReport.drain_id == drain_id)
     if status_filter:
@@ -171,10 +198,19 @@ def list_reports(
 
 
 @router.get("/{report_id}", response_model=CitizenReportOut)
-def get_report_detail(report_id: int, db: Session = Depends(get_db)):
+def get_report_detail(
+    report_id: int,
+    current_user: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
     report = db.query(CitizenReport).filter(CitizenReport.id == report_id).first()
     if not report:
         raise HTTPException(status_code=404, detail=f"Report {report_id} was not found.")
+    if current_user and current_user.role == "Citizen" and report.submitted_by_user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Citizen accounts can only view their own submitted reports.",
+        )
     return _serialize_report(db, report)
 
 
@@ -189,15 +225,58 @@ async def create_report(
     latitude: float | None = Form(default=None),
     longitude: float | None = Form(default=None),
     voice_transcript: str | None = Form(default=None),
+    normalised_description: str | None = Form(default=None),
     language: str = Form(default="en"),
     photo: UploadFile | None = File(default=None),
+    photos: list[UploadFile] = File(default=[]),
     audio: UploadFile | None = File(default=None),
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     if issue_type not in VALID_ISSUE_TYPES:
         raise HTTPException(status_code=422, detail=f"Invalid issue_type '{issue_type}'.")
     if severity_reported not in VALID_SEVERITIES:
         raise HTTPException(status_code=422, detail=f"Invalid severity_reported '{severity_reported}'.")
+
+    all_photo_uploads: list[UploadFile] = []
+    if photo and photo.filename:
+        all_photo_uploads.append(photo)
+    for extra in photos:
+        if extra and extra.filename:
+            all_photo_uploads.append(extra)
+
+    if all_photo_uploads and current_user and current_user.role == "Citizen":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Image uploads and camera attachments are restricted to authorised staff and administrators.",
+        )
+
+    effective_reporter = (
+        current_user.full_name
+        if current_user and (not reporter_name.strip() or reporter_name.strip() == "Anonymous Citizen")
+        else (reporter_name.strip() or "Anonymous Citizen")
+    )
+
+    # Guard against accidental duplicate submissions within 20 seconds
+    now = datetime.now(timezone.utc)
+    recent_cutoff = now - timedelta(seconds=20)
+    recent_dups = (
+        db.query(CitizenReport)
+        .filter(
+            CitizenReport.created_at >= recent_cutoff,
+            CitizenReport.location_text == location_text.strip(),
+            CitizenReport.description == description.strip(),
+        )
+        .all()
+    )
+    for dup in recent_dups:
+        if (current_user and dup.submitted_by_user_id == current_user.id) or (
+            dup.reporter_name == effective_reporter
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Duplicate submission detected. Report {dup.report_code or dup.id} is already saved.",
+            )
 
     matched_drain: Drain | None = None
     matching_note = "No drain matched; report logged for manual triage."
@@ -214,13 +293,24 @@ async def create_report(
         else:
             matching_note = "Coordinates outside 1.5 km radius of registered drains; logged unmatched."
 
-    photo_url = await _save_uploaded_photo(photo, REPORTS_UPLOADS_DIR, "/uploads/reports")
-    audio_url = await _save_uploaded_file(audio, AUDIO_UPLOADS_DIR, "/uploads/audio", ALLOWED_AUDIO_EXTENSIONS, "audio")
+    saved_photo_urls: list[str] = []
+    saved_photo_paths: list[Path] = []
+    for p_file in all_photo_uploads[:5]:
+        url = await _save_uploaded_photo(p_file, REPORTS_UPLOADS_DIR, "/uploads/reports")
+        if url:
+            saved_photo_urls.append(url)
+            saved_photo_paths.append(REPORTS_UPLOADS_DIR / Path(url).name)
 
-    now = datetime.now(timezone.utc)
+    audio_url = await _save_uploaded_file(audio, AUDIO_UPLOADS_DIR, "/uploads/audio", ALLOWED_AUDIO_EXTENSIONS, "audio")
+    img_analysis = analyze_uploaded_images(saved_photo_paths)
+
+    norm_desc = (normalised_description or "").strip() or (
+        f"[{language.upper()}] {issue_type.replace('_', ' ')} ({severity_reported}) at {location_text.strip()}"
+    )
+
     report = CitizenReport(
         drain_id=matched_drain.id if matched_drain else None,
-        reporter_name=reporter_name.strip() or "Anonymous Citizen",
+        reporter_name=effective_reporter,
         location_text=location_text.strip(),
         latitude=latitude if latitude is not None else (matched_drain.latitude if matched_drain else None),
         longitude=longitude if longitude is not None else (matched_drain.longitude if matched_drain else None),
@@ -228,10 +318,13 @@ async def create_report(
         severity_reported=severity_reported,
         description=description.strip(),
         voice_transcript=voice_transcript.strip() if voice_transcript else None,
-        photo_url=photo_url,
+        normalised_description=norm_desc,
+        photo_url=saved_photo_urls[0] if saved_photo_urls else None,
         audio_url=audio_url,
+        image_analysis_json=json.dumps(img_analysis) if img_analysis else None,
         language=language or "en",
         status="Submitted",
+        submitted_by_user_id=current_user.id if current_user else None,
         is_demo_data=False,
         created_at=now,
     )
@@ -239,12 +332,26 @@ async def create_report(
     db.flush()
     report.report_code = f"RPT-{report.id:04d}"
 
+    for url in saved_photo_urls:
+        db.add(
+            ReportImage(
+                report_id=report.id,
+                file_url=url,
+                uploaded_by_user_id=current_user.id if current_user else None,
+                location_text=location_text.strip(),
+                latitude=report.latitude,
+                longitude=report.longitude,
+                analysis_json=json.dumps(img_analysis) if img_analysis else None,
+                created_at=now,
+            )
+        )
+
     db.add(
         ReportAuditLog(
             report_id=report.id,
-            actor_user_id=None,
+            actor_user_id=current_user.id if current_user else None,
             actor_name=report.reporter_name,
-            actor_role="Citizen / Reporter",
+            actor_role=current_user.role if current_user else "Citizen / Reporter",
             previous_status="New",
             new_status="Submitted",
             note=matching_note,

@@ -15,6 +15,7 @@ VALID_ROLES = {
     "Administrator",
     "Municipal Authority",
     "Monitoring Operator",
+    "Citizen",
 }
 
 PBKDF2_ITERATIONS = 120_000
@@ -141,3 +142,14 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
             detail="Administrator privileges are required for this action.",
         )
     return current_user
+
+
+def get_optional_current_user(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Resolve authenticated user if Bearer token is sent; return None for anonymous requests."""
+    if not authorization:
+        return None
+    session = get_current_session(authorization=authorization, db=db)
+    return db.query(User).filter(User.id == session.user_id, User.is_active.is_(True)).first()

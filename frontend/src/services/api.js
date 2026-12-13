@@ -54,6 +54,25 @@ export const authApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     }),
+  phoneStatus: () => apiFetch("/api/auth/phone/status"),
+  sendPhoneOtp: (payload) =>
+    apiFetch("/api/auth/phone/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  verifyPhoneOtp: (payload) =>
+    apiFetch("/api/auth/phone/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  completePhoneRegistration: (payload) =>
+    apiFetch("/api/auth/phone/complete-registration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
 };
 
 export const dashboardApi = {
@@ -155,6 +174,12 @@ export const dashboardApi = {
       body: JSON.stringify(payload),
     }),
   getAssistantLanguages: () => apiFetch("/api/assistant/languages"),
+  understandVoiceReport: (payload) =>
+    apiFetch("/api/assistant/understand-report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
   queryAssistant: (payload) =>
     apiFetch("/api/assistant/query", {
       method: "POST",

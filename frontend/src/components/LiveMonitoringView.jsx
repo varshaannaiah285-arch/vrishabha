@@ -4,7 +4,7 @@ import { RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { dashboardApi } from "../services/api";
 
 const STATUS_COLOR = {
-  low: "#34D399",
+  low: "#38BDF8",
   moderate: "#FBBF24",
   high: "#FB923C",
   critical: "#F87171",
@@ -138,7 +138,7 @@ export default function LiveMonitoringView({ drains = [], onDataChanged, onSelec
                       setSelectedId(d.id);
                       if (onSelectDrain) onSelectDrain(d.id);
                     }}
-                    style={{ background: d.id === selectedId ? "rgba(24, 214, 208, 0.12)" : undefined }}
+                    style={{ background: d.id === selectedId ? "rgba(169, 139, 255, 0.14)" : undefined }}
                   >
                     <td><strong>{d.id}</strong></td>
                     <td>
@@ -153,7 +153,7 @@ export default function LiveMonitoringView({ drains = [], onDataChanged, onSelec
                     <td>
                       {d.has_sensor ? (
                         d.sensor_online ? (
-                          <span style={{ color: "#34D399", display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.76rem" }}><Wifi size={12} /> {t("live.simOnline")}</span>
+                          <span style={{ color: "#38BDF8", display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.76rem" }}><Wifi size={12} /> {t("live.simOnline")}</span>
                         ) : (
                           <span style={{ color: "#F87171", display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.76rem" }}><WifiOff size={12} /> {t("live.offline")}</span>
                         )

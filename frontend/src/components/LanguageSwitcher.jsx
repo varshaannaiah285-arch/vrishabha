@@ -34,7 +34,7 @@ export default function LanguageSwitcher({ compact = false, onLanguageChange = n
 
   return (
     <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-      <Globe size={15} color="#18D6D0" />
+      <Globe size={15} color="#A98BFF" />
       <select
         className="input-control"
         aria-label={t("common.language")}

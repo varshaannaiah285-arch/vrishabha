@@ -151,7 +151,7 @@ export default function AnalyticsAndScenarioView({
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
             <div>
               <h2 style={{ fontSize: "1.15rem", display: "flex", alignItems: "center", gap: 8 }}>
-                <SlidersHorizontal size={18} color="#18D6D0" /> {t("scenario.title")}
+                <SlidersHorizontal size={18} color="#A98BFF" /> {t("scenario.title")}
               </h2>
               <p style={{ color: "var(--muted)", fontSize: "0.82rem", margin: "4px 0 0" }}>{t("scenario.subtitle")}</p>
             </div>
@@ -217,7 +217,7 @@ export default function AnalyticsAndScenarioView({
                 </div>
                 <div className="risk-tile">
                   <div style={{ fontSize: "0.73rem", color: "var(--muted)" }}>{t("scenario.predictedCategory")}</div>
-                  <strong style={{ fontSize: "1.3rem", color: "#18D6D0" }}>{t(`common.risk.${simResult.risk_category}`)}</strong>
+                  <strong style={{ fontSize: "1.3rem", color: "#D9BFFF" }}>{t(`common.risk.${simResult.risk_category}`)}</strong>
                 </div>
               </div>
 
@@ -226,13 +226,13 @@ export default function AnalyticsAndScenarioView({
                   <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("scenario.comparisonTitle")}</div>
                   <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={simResult.per_location_comparison}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(24,214,208,0.14)" />
-                      <XAxis dataKey="drain_id" stroke="#9CB8C0" fontSize={11} />
-                      <YAxis stroke="#9CB8C0" fontSize={11} domain={[0, 100]} />
-                      <Tooltip contentStyle={{ background: "#061F2C", border: "1px solid #18D6D0", borderRadius: 8 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
+                      <XAxis dataKey="drain_id" stroke="#EAE0FF" fontSize={11} />
+                      <YAxis stroke="#EAE0FF" fontSize={11} domain={[0, 100]} />
+                      <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
                       <Legend />
-                      <Bar dataKey="baseline_risk_pct" name={t("scenario.baselineRisk")} fill="#168BC4" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="simulated_risk_pct" name={t("scenario.simulatedRisk")} fill="#FB923C" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="baseline_risk_pct" name={t("scenario.baselineRisk")} fill="#60A5FA" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="simulated_risk_pct" name={t("scenario.simulatedRisk")} fill="#B65CFF" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -249,7 +249,7 @@ export default function AnalyticsAndScenarioView({
                       </div>
                     ))}
                   </div>
-                  <div style={{ borderTop: "1px solid var(--glass-border)", paddingTop: 8, fontSize: "0.78rem", color: "#D2E8EB" }}>
+                  <div style={{ borderTop: "1px solid var(--glass-border)", paddingTop: 8, fontSize: "0.78rem", color: "#EAE0FF" }}>
                     {simResult.recommended_actions.map((act) => <div key={act}>&bull; {act}</div>)}
                   </div>
                   <div style={{ fontSize: "0.72rem", color: "var(--muted)", marginTop: 6 }}>{simResult.prediction_disclaimer}</div>
@@ -310,11 +310,11 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.rainChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <AreaChart data={points} onClick={handleChartClick}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(24,214,208,0.14)" />
-                  <XAxis dataKey="time" stroke="#9CB8C0" fontSize={10} />
-                  <YAxis stroke="#9CB8C0" fontSize={11} />
-                  <Tooltip contentStyle={{ background: "#061F2C", border: "1px solid #18D6D0", borderRadius: 8 }} />
-                  <Area type="monotone" dataKey="rainfall_mm_hr" name={t("analytics.rainfall")} stroke="#18D6D0" fill="#18D6D0" fillOpacity={0.22} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
+                  <XAxis dataKey="time" stroke="#EAE0FF" fontSize={10} />
+                  <YAxis stroke="#EAE0FF" fontSize={11} />
+                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
+                  <Area type="monotone" dataKey="rainfall_mm_hr" name={t("analytics.rainfall")} stroke="#38BDF8" fill="#38BDF8" fillOpacity={0.24} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -323,13 +323,13 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.waterFlowChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <LineChart data={points} onClick={handleChartClick}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(24,214,208,0.14)" />
-                  <XAxis dataKey="time" stroke="#9CB8C0" fontSize={10} />
-                  <YAxis stroke="#9CB8C0" fontSize={11} />
-                  <Tooltip contentStyle={{ background: "#061F2C", border: "1px solid #18D6D0", borderRadius: 8 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
+                  <XAxis dataKey="time" stroke="#EAE0FF" fontSize={10} />
+                  <YAxis stroke="#EAE0FF" fontSize={11} />
+                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
                   <Legend />
-                  <Line type="monotone" dataKey="water_level_cm" name={t("analytics.waterLevel")} stroke="#168BC4" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
-                  <Line type="monotone" dataKey="flow_rate_lps" name={t("live.flowRate")} stroke="#FBBF24" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
+                  <Line type="monotone" dataKey="water_level_cm" name={t("analytics.waterLevel")} stroke="#B65CFF" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
+                  <Line type="monotone" dataKey="flow_rate_lps" name={t("live.flowRate")} stroke="#38BDF8" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -338,13 +338,13 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.comparisonChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <BarChart data={comparison}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(24,214,208,0.14)" />
-                  <XAxis dataKey="drain_id" stroke="#9CB8C0" fontSize={11} />
-                  <YAxis stroke="#9CB8C0" fontSize={11} />
-                  <Tooltip contentStyle={{ background: "#061F2C", border: "1px solid #18D6D0", borderRadius: 8 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
+                  <XAxis dataKey="drain_id" stroke="#EAE0FF" fontSize={11} />
+                  <YAxis stroke="#EAE0FF" fontSize={11} />
+                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
                   <Legend />
                   <Bar dataKey="risk_pct" name={t("analytics.riskPct")} fill="#FB923C" radius={[4, 4, 0, 0]} onClick={handleComparisonBarClick} style={{ cursor: "pointer" }} />
-                  <Bar dataKey="historical_incidents" name={t("analytics.incidentFlag")} fill="#18D6D0" radius={[4, 4, 0, 0]} onClick={handleComparisonBarClick} style={{ cursor: "pointer" }} />
+                  <Bar dataKey="historical_incidents" name={t("analytics.incidentFlag")} fill="#A98BFF" radius={[4, 4, 0, 0]} onClick={handleComparisonBarClick} style={{ cursor: "pointer" }} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -353,11 +353,11 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.distChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <BarChart data={riskDistArray}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(24,214,208,0.14)" />
-                  <XAxis dataKey="name" stroke="#9CB8C0" fontSize={11} />
-                  <YAxis stroke="#9CB8C0" fontSize={11} allowDecimals={false} />
-                  <Tooltip contentStyle={{ background: "#061F2C", border: "1px solid #18D6D0", borderRadius: 8 }} />
-                  <Bar dataKey="count" name={t("map.drainNodes")} fill="#168BC4" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
+                  <XAxis dataKey="name" stroke="#EAE0FF" fontSize={11} />
+                  <YAxis stroke="#EAE0FF" fontSize={11} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
+                  <Bar dataKey="count" name={t("map.drainNodes")} fill="#60A5FA" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

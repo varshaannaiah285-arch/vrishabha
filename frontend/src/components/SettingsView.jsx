@@ -223,7 +223,7 @@ export default function SettingsView({ user, settings, onSettingsSaved, onProfil
       {isAdmin && (
         <div className="glass-card" style={{ padding: 18 }}>
           <h3 style={{ fontSize: "1.04rem", marginBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
-            <Shield size={17} color="#18D6D0" /> {t("settings.adminTitle")}
+            <Shield size={17} color="#A98BFF" /> {t("settings.adminTitle")}
           </h3>
           <div className="data-table-wrap">
             <table className="data-table">
@@ -245,6 +245,7 @@ export default function SettingsView({ user, settings, onSettingsSaved, onProfil
                     <td>{u.email}</td>
                     <td>
                       <select className="input-control" style={{ width: "auto", padding: "5px 8px" }} value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
+                        <option value="Citizen">{t("common.roles.Citizen")}</option>
                         <option value="Administrator">{t("common.roles.Administrator")}</option>
                         <option value="Municipal Authority">{t("common.roles.Municipal Authority")}</option>
                         <option value="Monitoring Operator">{t("common.roles.Monitoring Operator")}</option>

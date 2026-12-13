@@ -2,14 +2,14 @@ import React, { useState } from "react";
 import { Compass } from "lucide-react";
 
 const RISK_COLORS = {
-  low: "#34D399",
+  low: "#38BDF8",
   moderate: "#FBBF24",
   high: "#FB923C",
   critical: "#F87171",
   unknown: "#94A3B8",
 };
 
-export function LineTrendChart({ title, subtitle, series, valueKey, unit, stroke = "#65D6C0" }) {
+export function LineTrendChart({ title, subtitle, series, valueKey, unit, stroke = "#A98BFF" }) {
   const [hoverIdx, setHoverIdx] = useState(null);
   const items = (series || []).slice(-12);
 

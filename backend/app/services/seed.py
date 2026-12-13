@@ -185,6 +185,7 @@ def seed_default_user(db: Session) -> None:
     demo_accounts = [
         ("Aarav Nair (Demo Operator)", "operator@vrishabha.city", "Vrishabha@2026", "Monitoring Operator"),
         ("Vikram Menon (System Admin)", "admin@vrishabha.city", "Admin@2026", "Administrator"),
+        ("Ananya Rao (Demo Citizen)", "citizen@vrishabha.city", "Citizen@2026", "Citizen"),
     ]
     created = False
     for full_name, email, pw, role in demo_accounts:

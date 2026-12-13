@@ -150,10 +150,14 @@ class CitizenReportOut(BaseModel):
     severity_reported: str
     description: str
     voice_transcript: str | None = None
+    normalised_description: str | None = None
     photo_url: str | None
+    image_urls: list[str] = Field(default_factory=list)
     audio_url: str | None = None
+    image_analysis: dict[str, Any] | None = None
     language: str = "en"
     status: str
+    submitted_by_user_id: int | None = None
     assigned_authority: str | None = None
     acknowledged_by: str | None = None
     acknowledged_at: datetime | None = None
@@ -318,9 +322,33 @@ class UserOut(BaseModel):
     id: int
     full_name: str
     email: str
+    phone_number: str | None = None
+    phone_verified: bool = False
     role: str
     is_active: bool
     created_at: datetime
+
+
+class PhoneOtpSendRequest(BaseModel):
+    phone_number: str = Field(min_length=10, max_length=20)
+    full_name: str | None = Field(default=None, max_length=120)
+    role: str = Field(default="Citizen")
+
+
+class PhoneOtpVerifyRequest(BaseModel):
+    phone_number: str = Field(min_length=10, max_length=20)
+    otp_code: str = Field(min_length=4, max_length=8)
+    full_name: str | None = Field(default=None, max_length=120)
+    role: str = Field(default="Citizen")
+    remember_me: bool = False
+
+
+class PhoneOtpCompleteRegistrationRequest(BaseModel):
+    phone_number: str = Field(min_length=10, max_length=20)
+    registration_token: str = Field(min_length=12, max_length=256)
+    full_name: str = Field(min_length=2, max_length=120)
+    role: str = Field(default="Citizen")
+    remember_me: bool = False
 
 
 class AuthTokenResponse(BaseModel):
@@ -328,6 +356,18 @@ class AuthTokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_at: datetime
     user: UserOut
+
+
+class PhoneOtpVerifyResponse(BaseModel):
+    access_token: str | None = None
+    token_type: str = "bearer"
+    expires_at: datetime | None = None
+    user: UserOut | None = None
+    is_new_user: bool = False
+    requires_registration: bool = False
+    registration_token: str | None = None
+    phone_number: str | None = None
+    message: str | None = None
 
 
 class CustomScenarioRequest(BaseModel):
@@ -348,6 +388,15 @@ class AssistantQueryRequest(BaseModel):
     alert_id: int | None = None
     current_view: str | None = None
     active_scenario: dict[str, Any] | None = None
+
+
+class VoiceReportUnderstandRequest(BaseModel):
+    transcript: str = Field(default="", max_length=2000)
+    language: str = Field(default="en", pattern="^(en|kn|hi|te|ta)$")
+    location_text: str | None = Field(default=None, max_length=200)
+    latitude: float | None = None
+    longitude: float | None = None
+    drain_id: str | None = None
 
 
 class UserSettingOut(BaseModel):
@@ -394,5 +443,5 @@ class PasswordChangeRequest(BaseModel):
 
 
 class AdminUserUpdateRequest(BaseModel):
-    role: str | None = Field(default=None, pattern="^(Administrator|Municipal Authority|Monitoring Operator)$")
+    role: str | None = Field(default=None, pattern="^(Administrator|Municipal Authority|Monitoring Operator|Citizen)$")
     is_active: bool | None = None

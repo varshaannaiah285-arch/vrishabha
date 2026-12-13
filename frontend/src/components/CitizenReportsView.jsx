@@ -15,11 +15,11 @@ const REPORT_STATUSES = [
 
 const STATUS_COLORS = {
   Submitted: "#38BDF8",
-  "Under Review": "#A78BFA",
-  Acknowledged: "#18D6D0",
+  "Under Review": "#A98BFF",
+  Acknowledged: "#D9BFFF",
   Assigned: "#FBBF24",
   "In Progress": "#FB923C",
-  Resolved: "#34D399",
+  Resolved: "#38BDF8",
   Rejected: "#F87171",
 };
 
@@ -265,7 +265,11 @@ export default function CitizenReportsView({ user, drains = [], onDataChanged, o
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-              <input type="file" accept="image/*" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} style={{ fontSize: "0.8rem" }} />
+              {user?.role !== "Citizen" ? (
+                <input type="file" accept="image/*" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} style={{ fontSize: "0.8rem" }} />
+              ) : (
+                <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>{t("voiceReport.citizenPhotoNote")}</span>
+              )}
               <button type="button" className="btn btn-outline btn-sm" onClick={toggleAudioRecording}>
                 {recordingAudio ? <><MicOff size={14} /> {t("reports.stopVoice")}</> : <><Mic size={14} /> {t("reports.recordVoice")}</>}
               </button>
@@ -346,7 +350,7 @@ export default function CitizenReportsView({ user, drains = [], onDataChanged, o
                       <td style={{ fontSize: "0.74rem", color: "var(--muted)" }}>{new Date(r.created_at).toLocaleString()}</td>
                       <td><strong>{t(`common.risk.${risk}`, risk)}</strong></td>
                       <td>
-                        <span className="pill" style={{ fontSize: "0.66rem", borderColor: STATUS_COLORS[r.status] || "#18D6D0", color: STATUS_COLORS[r.status] || "#18D6D0" }}>
+                        <span className="pill" style={{ fontSize: "0.66rem", borderColor: STATUS_COLORS[r.status] || "#A98BFF", color: STATUS_COLORS[r.status] || "#A98BFF" }}>
                           {t(`common.reportStatus.${r.status}`, r.status)}
                         </span>
                       </td>
@@ -385,12 +389,25 @@ export default function CitizenReportsView({ user, drains = [], onDataChanged, o
             <div className="activity-item" style={{ marginBottom: 12 }}>
               <div>
                 <strong>{t("reports.colCategory")}:</strong> {selectedReport.issue_type.replaceAll("_", " ")} &bull;{" "}
-                <strong>{t("reports.colStatus")}:</strong> {t(`common.reportStatus.${selectedReport.status}`, selectedReport.status)}
+                <strong>{t("reports.colStatus")}:</strong> {t(`common.reportStatus.${selectedReport.status}`, selectedReport.status)} &bull;{" "}
+                <strong>{(selectedReport.language || "en").toUpperCase()}</strong>
               </div>
-              <p style={{ margin: "8px 0 0", fontSize: "0.88rem" }}>{selectedReport.description}</p>
+              <p style={{ margin: "8px 0 0", fontSize: "0.88rem" }}>
+                {selectedReport.voice_transcript || selectedReport.description}
+              </p>
+              {selectedReport.normalised_description && (
+                <div style={{ fontSize: "0.75rem", color: "var(--muted)", marginTop: 4 }}>
+                  {selectedReport.normalised_description}
+                </div>
+              )}
               {selectedReport.audio_url && <audio controls src={selectedReport.audio_url} style={{ width: "100%", marginTop: 8 }} />}
-              {selectedReport.photo_url && (
-                <img src={selectedReport.photo_url} alt="Report" style={{ marginTop: 10, maxHeight: 200, borderRadius: 10, width: "100%", objectFit: "cover" }} />
+              {(selectedReport.image_urls?.length ? selectedReport.image_urls : selectedReport.photo_url ? [selectedReport.photo_url] : []).map((url, idx) => (
+                <img key={idx} src={url} alt={`Report ${idx + 1}`} style={{ marginTop: 10, maxHeight: 190, borderRadius: 10, width: "100%", objectFit: "cover" }} />
+              ))}
+              {selectedReport.image_analysis?.observation && (
+                <div style={{ fontSize: "0.74rem", color: "var(--aqua)", marginTop: 8 }}>
+                  {selectedReport.image_analysis.observation}
+                </div>
               )}
             </div>
 
@@ -411,7 +428,7 @@ export default function CitizenReportsView({ user, drains = [], onDataChanged, o
             )}
 
             {isAdmin ? (
-              <div className="activity-item" style={{ marginBottom: 12, borderColor: "rgba(24,214,208,0.4)" }}>
+              <div className="activity-item" style={{ marginBottom: 12, borderColor: "rgba(169,139,255,0.48)" }}>
                 <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--aqua)", marginBottom: 8 }}>{t("reports.adminActions")}</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
                   <input className="input-control" placeholder={t("reports.assignPlaceholder")} value={adminAssignTeam} onChange={(e) => setAdminAssignTeam(e.target.value)} />

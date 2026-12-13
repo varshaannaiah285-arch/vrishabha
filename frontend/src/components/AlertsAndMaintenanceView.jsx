@@ -7,7 +7,7 @@ const SEV_COLOR = {
   critical: "#F87171",
   high: "#FB923C",
   warning: "#FBBF24",
-  info: "#18D6D0",
+  info: "#A98BFF",
 };
 
 export function AlertsView({ onDataChanged, onSelectAlert = null }) {
@@ -204,7 +204,7 @@ export function MaintenanceView({ drains = [], onDataChanged }) {
       <div className="glass-card" style={{ padding: 16, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div>
           <h2 style={{ fontSize: "1.15rem", display: "flex", alignItems: "center", gap: 8 }}>
-            <Wrench size={18} color="#18D6D0" /> {t("maintenance.title")}
+            <Wrench size={18} color="#A98BFF" /> {t("maintenance.title")}
           </h2>
           <p style={{ color: "var(--muted)", fontSize: "0.82rem", margin: "4px 0 0" }}>{t("maintenance.subtitle")}</p>
         </div>
@@ -281,7 +281,7 @@ export function MaintenanceView({ drains = [], onDataChanged }) {
                   </div>
                   <div style={{ fontSize: "0.78rem", marginTop: 5 }}>{task.description}</div>
                   {task.after_notes && (
-                    <div style={{ fontSize: "0.76rem", color: "#34D399", marginTop: 4 }}>
+                    <div style={{ fontSize: "0.76rem", color: "#38BDF8", marginTop: 4 }}>
                       {t("maintenance.completion")}: {task.after_notes}
                     </div>
                   )}

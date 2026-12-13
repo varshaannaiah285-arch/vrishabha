@@ -35,7 +35,9 @@ def run_additive_migrations() -> None:
     report_alter_cols = [
         ("report_code", "VARCHAR(32)"),
         ("voice_transcript", "TEXT"),
+        ("normalised_description", "TEXT"),
         ("audio_url", "VARCHAR(255)"),
+        ("image_analysis_json", "TEXT"),
         ("language", "VARCHAR(16) NOT NULL DEFAULT 'en'"),
         ("submitted_by_user_id", "INTEGER"),
         ("assigned_authority", "VARCHAR(120)"),
@@ -73,6 +75,16 @@ def run_additive_migrations() -> None:
             for col_name, col_def in task_alter_cols:
                 if col_name not in existing_cols:
                     conn.execute(text(f"ALTER TABLE maintenance_tasks ADD COLUMN {col_name} {col_def}"))
+
+        if "users" in existing_tables:
+            user_cols = {
+                row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()
+            }
+            if "phone_number" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN phone_number VARCHAR(20)"))
+            if "phone_verified" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN phone_verified BOOLEAN NOT NULL DEFAULT 0"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_number ON users (phone_number)"))
 
 
 def get_db() -> Generator[Session, None, None]:

@@ -10,6 +10,10 @@ from app.schemas import (
     AuthTokenResponse,
     ForgotPasswordRequest,
     LoginRequest,
+    PhoneOtpCompleteRegistrationRequest,
+    PhoneOtpSendRequest,
+    PhoneOtpVerifyRequest,
+    PhoneOtpVerifyResponse,
     RegisterRequest,
     UserOut,
 )
@@ -20,6 +24,12 @@ from app.services.auth import (
     get_current_user,
     hash_password,
     verify_password,
+)
+from app.services.phone_otp import (
+    complete_phone_registration,
+    get_phone_auth_status,
+    send_phone_otp,
+    verify_phone_otp,
 )
 from app.services.serializers import serialize_alert, serialize_drain_summary, serialize_task
 
@@ -120,6 +130,72 @@ def forgot_password(payload: ForgotPasswordRequest):
             "For this local hackathon prototype, contact the system administrator or register a new operator account."
         ),
     }
+
+
+@router.get("/api/auth/phone/status")
+def phone_otp_status():
+    return get_phone_auth_status()
+
+
+@router.post("/api/auth/phone/send-otp")
+async def send_phone_otp_endpoint(
+    payload: PhoneOtpSendRequest,
+    db: Session = Depends(get_db),
+):
+    return await send_phone_otp(db=db, raw_phone=payload.phone_number)
+
+
+@router.post("/api/auth/phone/verify-otp", response_model=PhoneOtpVerifyResponse)
+async def verify_phone_otp_endpoint(
+    payload: PhoneOtpVerifyRequest,
+    db: Session = Depends(get_db),
+):
+    outcome = await verify_phone_otp(
+        db=db,
+        raw_phone=payload.phone_number,
+        otp_code=payload.otp_code,
+        full_name=payload.full_name,
+        role=payload.role,
+    )
+    if outcome.get("requires_registration"):
+        return PhoneOtpVerifyResponse(
+            is_new_user=True,
+            requires_registration=True,
+            registration_token=outcome["registration_token"],
+            phone_number=outcome["phone_number"],
+            message="Phone number verified. Please complete your registration to continue.",
+        )
+
+    user = outcome["user"]
+    token, expires_at = create_user_session(db, user, remember_me=payload.remember_me)
+    return PhoneOtpVerifyResponse(
+        access_token=token,
+        expires_at=expires_at,
+        user=UserOut.model_validate(user),
+        is_new_user=bool(outcome.get("is_new_user")),
+        requires_registration=False,
+        phone_number=user.phone_number,
+    )
+
+
+@router.post("/api/auth/phone/complete-registration", response_model=AuthTokenResponse)
+def complete_phone_registration_endpoint(
+    payload: PhoneOtpCompleteRegistrationRequest,
+    db: Session = Depends(get_db),
+):
+    user = complete_phone_registration(
+        db=db,
+        raw_phone=payload.phone_number,
+        registration_token=payload.registration_token,
+        full_name=payload.full_name,
+        role=payload.role,
+    )
+    token, expires_at = create_user_session(db, user, remember_me=payload.remember_me)
+    return AuthTokenResponse(
+        access_token=token,
+        expires_at=expires_at,
+        user=UserOut.model_validate(user),
+    )
 
 
 @router.get("/api/dashboard/summary")

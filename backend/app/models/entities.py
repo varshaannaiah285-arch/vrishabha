@@ -72,8 +72,10 @@ class CitizenReport(Base):
     severity_reported: Mapped[str] = mapped_column(String(20), nullable=False, default="moderate")
     description: Mapped[str] = mapped_column(Text, nullable=False)
     voice_transcript: Mapped[str | None] = mapped_column(Text, nullable=True)
+    normalised_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     audio_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    image_analysis_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     language: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="Submitted")
     submitted_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -89,6 +91,23 @@ class CitizenReport(Base):
 
     drain: Mapped["Drain | None"] = relationship(back_populates="reports")
     audit_logs: Mapped[list["ReportAuditLog"]] = relationship(back_populates="report", cascade="all, delete-orphan")
+    images: Mapped[list["ReportImage"]] = relationship(back_populates="report", cascade="all, delete-orphan")
+
+
+class ReportImage(Base):
+    __tablename__ = "report_images"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    report_id: Mapped[int] = mapped_column(Integer, ForeignKey("citizen_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_url: Mapped[str] = mapped_column(String(255), nullable=False)
+    uploaded_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    location_text: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    analysis_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    report: Mapped["CitizenReport"] = relationship(back_populates="images")
 
 
 class ReportAuditLog(Base):
@@ -202,12 +221,28 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(180), nullable=False, unique=True, index=True)
+    phone_number: Mapped[str | None] = mapped_column(String(20), nullable=True, unique=True, index=True)
+    phone_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(64), nullable=False, default="Monitoring Operator")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
     sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class PhoneOtpChallenge(Base):
+    __tablename__ = "phone_otp_challenges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    phone_e164: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    otp_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    consumed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    resend_available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
 class UserSession(Base):

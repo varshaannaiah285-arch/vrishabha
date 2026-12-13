@@ -7,31 +7,37 @@ export default function BrandLogo({ compact = false }) {
     <div style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
       <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <defs>
-          <linearGradient id="vrs-grad" x1="0" y1="0" x2="40" y2="40">
-            <stop offset="0%" stopColor="#18D6D0" />
-            <stop offset="100%" stopColor="#168BC4" />
+          <linearGradient id="vrs-grad" x1="6" y1="4" x2="34" y2="36">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="48%" stopColor="#D9BFFF" />
+            <stop offset="100%" stopColor="#7C3AED" />
           </linearGradient>
         </defs>
-        <rect width="40" height="40" rx="11" fill="#082F3B" stroke="url(#vrs-grad)" strokeWidth="1.6" />
         <path
-          d="M20 7C20 7 12 16 12 22C12 26.4 15.6 30 20 30C24.4 30 28 26.4 28 22C28 16 20 7 20 7Z"
-          stroke="#18D6D0"
-          strokeWidth="2.1"
-          fill="rgba(24, 214, 208, 0.14)"
+          d="M20 4C20 4 8 16.5 8 24.5C8 31.1 13.4 36.5 20 36.5C26.6 36.5 32 31.1 32 24.5C32 16.5 20 4 20 4Z"
+          fill="url(#vrs-grad)"
+          stroke="#FFFFFF"
+          strokeOpacity="0.65"
+          strokeWidth="1.2"
         />
         <path
-          d="M14 23C16.5 21 18.5 21 20 22.5C21.5 24 23.5 24 26 22"
-          stroke="#EAF5F5"
-          strokeWidth="1.8"
+          d="M20 4C16 14 14 21 20 36.5C23 29 27 25 32 24.5C32 16.5 20 4 20 4Z"
+          fill="#2E1065"
+          fillOpacity="0.65"
+        />
+        <path
+          d="M12.5 25C15.5 22 18.2 22.5 20 25C21.8 27.5 24.5 27.5 27.5 24.5"
+          stroke="#FFFFFF"
+          strokeWidth="2"
           strokeLinecap="round"
         />
       </svg>
       {!compact && (
         <div>
-          <div style={{ fontWeight: 800, fontSize: "1.06rem", letterSpacing: "0.06em", color: "var(--soft-white)" }}>
-            VRISHABHA
+          <div style={{ fontWeight: 800, fontSize: "1.06rem", letterSpacing: "0.04em", color: "var(--soft-white)" }}>
+            {t("common.brand")}
           </div>
-          <div style={{ fontSize: "0.64rem", color: "#18D6D0", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+          <div style={{ fontSize: "0.64rem", color: "#D9BFFF", letterSpacing: "0.08em", textTransform: "uppercase" }}>
             {t("common.subtitle")}
           </div>
         </div>

@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: vrishabha-app
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: VRISHABHA_ENV
+        value: development
+      - key: CORS_ORIGINS
+        value: "*"
+      # Optional: attach a Render Disk mounted at /var/data and uncomment VRISHABHA_DATA_DIR below
+      # so SQLite records, photos, and audio uploads persist across redeploys:
+      # - key: VRISHABHA_DATA_DIR
+      #   value: /var/data
+      # Optional Speech-to-Text / LLM keys (set in Render Dashboard -> Environment):
+      # - key: OPENAI_API_KEY
+      #   sync: false
+      # - key: GEMINI_API_KEY
+      #   sync: false
+      # Optional Real SMS OTP keys (+91 Indian mobile numbers):
+      # - key: TWILIO_ACCOUNT_SID
+      #   sync: false
+      # - key: TWILIO_AUTH_TOKEN
+      #   sync: false
+      # - key: TWILIO_VERIFY_SERVICE_SID
+      #   sync: false

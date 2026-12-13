@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, LocateFixed, Mic, MicOff, Plus, ShieldAlert, X, XCircle } from "lucide-react";
-import { dashboardApi } from "../services/api";
+import { apiUrl, dashboardApi } from "../services/api";
 
 const REPORT_STATUSES = [
   "Submitted",
@@ -400,9 +400,9 @@ export default function CitizenReportsView({ user, drains = [], onDataChanged, o
                   {selectedReport.normalised_description}
                 </div>
               )}
-              {selectedReport.audio_url && <audio controls src={selectedReport.audio_url} style={{ width: "100%", marginTop: 8 }} />}
+              {selectedReport.audio_url && <audio controls src={apiUrl(selectedReport.audio_url)} style={{ width: "100%", marginTop: 8 }} />}
               {(selectedReport.image_urls?.length ? selectedReport.image_urls : selectedReport.photo_url ? [selectedReport.photo_url] : []).map((url, idx) => (
-                <img key={idx} src={url} alt={`Report ${idx + 1}`} style={{ marginTop: 10, maxHeight: 190, borderRadius: 10, width: "100%", objectFit: "cover" }} />
+                <img key={idx} src={apiUrl(url)} alt={`Report ${idx + 1}`} style={{ marginTop: 10, maxHeight: 190, borderRadius: 10, width: "100%", objectFit: "cover" }} />
               ))}
               {selectedReport.image_analysis?.observation && (
                 <div style={{ fontSize: "0.74rem", color: "var(--aqua)", marginTop: 8 }}>

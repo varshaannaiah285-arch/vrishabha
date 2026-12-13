@@ -186,7 +186,7 @@ export default function AIAssistantView({
       return "No active microphone input detected. Check Windows sound input settings or close other apps using the mic.";
     }
     if (errCode === "network") {
-      return "Browser speech recognition service is unavailable here. Open http://127.0.0.1:8000 in Google Chrome with internet access, OR set OPENAI_API_KEY / GEMINI_API_KEY in backend/.env.";
+      return "Browser speech recognition service is unavailable here. Use Google Chrome over HTTPS (or localhost) with internet access, OR set OPENAI_API_KEY / GEMINI_API_KEY on the server.";
     }
     if (errCode === "no-speech") {
       return t("voiceReport.noSpeechErr");
@@ -308,7 +308,7 @@ export default function AIAssistantView({
     setRecSeconds(0);
 
     if (!window.isSecureContext) {
-      setVoiceError("Microphone requires http://127.0.0.1:8000, http://localhost:8000, or HTTPS.");
+      setVoiceError("Microphone access requires a secure HTTPS connection (or localhost for local development).");
       return;
     }
 
@@ -317,7 +317,7 @@ export default function AIAssistantView({
     if (!SpeechRec) {
       if (!speechBackendConfigured) {
         setVoiceError(
-          "Web Speech API is not supported in this browser. Open http://127.0.0.1:8000 in Google Chrome, OR configure OPENAI_API_KEY / GEMINI_API_KEY in backend/.env."
+          "Web Speech API is not supported in this browser. Open this app in Google Chrome over HTTPS, OR configure OPENAI_API_KEY / GEMINI_API_KEY on the server."
         );
         return;
       }

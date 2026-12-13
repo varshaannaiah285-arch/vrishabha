@@ -3,10 +3,12 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
-from app.config import FRONTEND_DIR, UPLOADS_DIR, ensure_directories
+from app.config import DATA_DIR, FRONTEND_DIR, UPLOADS_DIR, ensure_directories, get_cors_origins
 from app.database import Base, SessionLocal, engine, run_additive_migrations
 from app.routers import alerts, assistant, auth, drains, intelligence, maintenance, readings, reports, settings, simulation
+from app.services.phone_otp import get_phone_auth_status
 from app.services.seed import seed_initial_data
 
 
@@ -24,7 +26,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="FLOODLINE API",
+    title="VRISHABHA API",
     version="1.0.0",
     description=(
         "Intelligent Urban Drainage Monitoring, Blockage Detection and Early-Warning System "
@@ -35,7 +37,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=get_cors_origins(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -65,9 +67,24 @@ async def http_exception_handler(_request: Request, exc: HTTPException):
 
 @app.get("/api/health", tags=["Health"])
 def health_check():
+    db_ok = False
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception:
+        db_ok = False
+
+    phone_status = get_phone_auth_status()
     return {
-        "status": "ok",
-        "service": "FLOODLINE API",
+        "status": "ok" if db_ok else "degraded",
+        "service": "VRISHABHA API",
+        "database_connected": db_ok,
+        "uploads_ready": UPLOADS_DIR.exists(),
+        "data_dir": str(DATA_DIR),
+        "environment": phone_status.get("environment", "development"),
+        "phone_auth_demo_mode": phone_status.get("demo_mode", False),
+        "frontend_bundle_present": (FRONTEND_DIR / "dist" / "index.html").exists(),
         "prototype_notice": (
             "Hackathon prototype with simulated IoT telemetry, demonstration locations, "
             "and transparent rule-based blockage heuristics."

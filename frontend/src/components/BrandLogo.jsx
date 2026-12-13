@@ -34,7 +34,7 @@ export default function BrandLogo({ compact = false }) {
       </svg>
       {!compact && (
         <div>
-          <div style={{ fontWeight: 800, fontSize: "1.06rem", letterSpacing: "0.04em", color: "var(--soft-white)" }}>
+          <div className="notranslate" translate="no" style={{ fontWeight: 800, fontSize: "1.06rem", letterSpacing: "0.04em", color: "var(--soft-white)" }}>
             {t("common.brand")}
           </div>
           <div style={{ fontSize: "0.64rem", color: "#D9BFFF", letterSpacing: "0.08em", textTransform: "uppercase" }}>

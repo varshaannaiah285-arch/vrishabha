@@ -119,7 +119,7 @@ export default function LandingPage() {
           <div className="hero-anim-1">
             <span className="pill hero-badge-pill">{t("landing.heroBadge")}</span>
           </div>
-          <h1 className="hero-title hero-anim-2">
+          <h1 className="hero-title hero-anim-2 notranslate" translate="no">
             {t("landing.brandPrefix")}<span className="hero-title-accent">{t("landing.brandAccent")}</span>
           </h1>
           <p className="hero-tagline hero-anim-3">&ldquo;{t("common.tagline")}&rdquo;</p>

@@ -1,75 +1,62 @@
-# VRISHABHA – Simple Render Deployment Guide
+# VRISHABHA – Single-Service Render Deployment Guide
 
-VRISHABHA is pre-configured so a **single Render Web Service** serves **both** the FastAPI backend (`/api/*`, `/uploads/*`) and the compiled React frontend (`frontend/dist/`). You do **not** need Docker or separate servers unless you specifically want to host the frontend separately.
+VRISHABHA deploys cleanly as **ONE Render Web Service** built from the **repository root**. During the Render build step, Render installs Python backend dependencies, installs React/Vite dependencies via `npm ci`, compiles `frontend/dist`, and launches FastAPI (`uvicorn`) to serve:
+
+- The React frontend (`/`, `/login`, `/dashboard/*`, `/org-dashboard/*`, and all SPA refreshes + static assets)
+- All backend APIs (`/api/*`) and interactive Swagger documentation (`/docs`)
+- Persistent media uploads (`/uploads/*`)
 
 ---
 
-## Option A: Recommended 1-Service Render Setup (Simplest)
+## Single-Service Render Settings (Copy & Paste)
 
-Because the repository includes the compiled frontend bundle inside `frontend/dist/`, Render serves your entire website and API from one URL.
+1. Go to [https://dashboard.render.com](https://dashboard.render.com) → **New +** → **Web Service** (or **New +** → **Blueprint** to auto-import `render.yaml`).
+2. Connect GitHub repository **`varshaannaiah285-arch/vrishabha`**.
+3. Configure these exact settings:
 
-### Step 1 — Push latest code to GitHub
-Make sure your latest changes are pushed to `https://github.com/varshaannaiah285-arch/vrishabha.git`.
-
-### Step 2 — Click these on Render
-1. Go to [https://dashboard.render.com](https://dashboard.render.com) and sign in.
-2. Click **New +** → **Web Service** (or **New +** → **Blueprint** to auto-read `render.yaml`).
-3. Connect your GitHub account and select **`varshaannaiah285-arch/vrishabha`**.
-
-### Step 3 — Copy & Paste these Exact Settings
 | Setting | Value to Copy & Paste |
 | :--- | :--- |
 | **Name** | `vrishabha-app` *(or any name you like)* |
 | **Branch** | `main` |
-| **Root Directory** | `backend` |
+| **Root Directory** | *(leave blank / repository root `.`)* |
 | **Runtime** | `Python 3` |
-| **Build Command** | `pip install -r requirements.txt` |
-| **Start Command** | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| **Build Command** | `pip install -r backend/requirements.txt && npm --prefix frontend ci && npm --prefix frontend run build` |
+| **Start Command** | `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT` |
 | **Health Check Path** | `/api/health` |
 
-### Step 4 — Environment Variables (Minimal Required)
-Click **Environment** (or **Advanced → Add Environment Variable**):
+---
 
+## Environment Variables in Render
+
+### Core / Required Settings
 - `PYTHON_VERSION` = `3.12.8`
 - `VRISHABHA_ENV` = `development`
-  *(Use `development` for hackathon demo mode so `+91` Phone OTP Demo Mode works cleanly without paid SMS keys. Set to `production` only when real Twilio/Fast2SMS credentials are added — Demo OTP is disabled automatically in `production`.)*
+  *(Use `development` for hackathon Demo OTP when SMS keys aren't set. Set to `production` when real Twilio/Fast2SMS keys are configured.)*
 - `CORS_ORIGINS` = `*`
 
-### Step 5 — Optional Persistent Storage (Recommended for Paid/Disk Plans)
-- On Render Free Tier, SQLite (`backend/floodline.db`) and uploaded files (`backend/uploads/`) reset whenever Render restarts a container.
-- If you attach a **Render Persistent Disk**:
-  1. Set **Mount Path** to `/var/data`.
-  2. Add Environment Variable: `VRISHABHA_DATA_DIR` = `/var/data`.
-  - VRISHABHA automatically stores both SQLite (`floodline.db`) and uploaded photos/audio (`uploads/reports`, `uploads/audio`, `uploads/maintenance`) inside `/var/data`.
+### Recommended Persistent Storage (Database & Uploaded Photos/Audio)
+On Render's free ephemeral filesystem, SQLite records and uploaded photos/audio reset whenever a container restarts or redeploys. To persist data:
+1. Attach a **Render Persistent Disk** mounted at `/var/data`.
+2. Add environment variable: `VRISHABHA_DATA_DIR` = `/var/data`.
+   *(VRISHABHA automatically stores `floodline.db` and `uploads/reports`, `uploads/audio`, `uploads/maintenance` under `VRISHABHA_DATA_DIR`.)*
 
-### Step 6 — Optional External API Keys (Only if You Want Real Paid Services)
-Add these **only if needed**:
-- **Server-side Speech-to-Text & AI (Optional):** `OPENAI_API_KEY` or `GEMINI_API_KEY` *(note: Web Speech API works in Google Chrome over Render's `https://` URL automatically for free without keys)*.
-- **Real Indian SMS OTP (Optional):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` (or `TWILIO_FROM_NUMBER` / `FAST2SMS_API_KEY`).
-
-Click **Create Web Service**. Wait ~2–3 minutes until the status shows **Live**.
+### Optional External Provider Keys
+- **Server Speech-to-Text & External AI (Optional):** `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `GROQ_API_KEY` *(note: browser Web Speech API works automatically in online Google Chrome over Render's `https://` URL even without these keys)*.
+- **Reverse Geocoding Override (Optional):** `REVERSE_GEOCODE_URL` *(defaults to `https://nominatim.openstreetmap.org/reverse`)*.
+- **Real `+91` SMS OTP (Optional):** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` (or `TWILIO_FROM_NUMBER` / `FAST2SMS_API_KEY`).
 
 ---
 
-## Option B: Deploying Frontend Separately (Optional Static Site)
+## Local Testing Command (From Repository Root)
 
-If you ever want the frontend hosted on its own Render Static Site (or Vercel/Netlify):
-1. Deploy the backend first using Option A and copy its URL (e.g. `https://vrishabha-api.onrender.com`).
-2. In your backend Environment Variables, set `CORS_ORIGINS` = `https://your-frontend-url.onrender.com`.
-3. Create a **New + → Static Site** on Render for `varshaannaiah285-arch/vrishabha`:
-   - **Root Directory:** `frontend`
-   - **Build Command:** `npm install && npm run build`
-   - **Publish Directory:** `dist`
-   - **Environment Variable:** `VITE_API_BASE_URL` = `https://vrishabha-api.onrender.com`
-   *(SPA redirects are pre-configured via `frontend/public/_redirects`.)*
+```bash
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
 
----
+## Post-Deploy Verification
 
-## Post-Deploy Testing Checklist
-
-Once Render shows **Live**, open your Render URL (`https://<your-app>.onrender.com`):
-1. **Health Check:** Visit `/api/health` and confirm `"status": "ok"` and `"database_connected": true`.
-2. **Landing Page:** Verify hero image, flowing river animation, `VRISHABHA` branding, and 5-language switcher (`EN`, `ಕನ್ನಡ`, `हिन्दी`, `తెలుగు`, `தமிழ்`).
-3. **User Login (`/login`):** Test Demo Operator (`operator@vrishabha.city` / `Vrishabha@2026`), Demo Admin (`admin@vrishabha.city` / `Admin@2026`), and `+91` Phone OTP in Demo Mode.
-4. **Full Command-Centre Dashboard (`/dashboard`):** Confirm Leaflet GPS map, Risk Overview, Rainfall & Water-Level charts, Voice Assistant microphone/transcript, Live Monitoring, Citizen Reports, Alerts, Maintenance, and Settings.
-5. **Organisation Portal (`/org-login` → `/org-dashboard`):** Verify Demo Organisation login (`Green City Foundation` / `contact@greencityfoundation.demo` / `GreenCity@2026`).
+Once Render shows **Live**, open your single Render URL (`https://<your-app>.onrender.com`):
+1. **`/`**: Confirms the built React landing page loads cleanly.
+2. **`/dashboard` & refresh**: Confirms SPA routing & browser refreshes work directly from FastAPI.
+3. **`/api/health`**: Confirms `"status": "ok"`, `"database_connected": true`, and `"frontend_bundle_present": true`.
+4. **`/docs`**: Confirms FastAPI interactive Swagger API docs remain accessible and unblocked.

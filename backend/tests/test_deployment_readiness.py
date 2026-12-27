@@ -71,10 +71,34 @@ def test_data_dir_persistence_cors_and_health(tmp_path, monkeypatch):
         assert (data_dir / "uploads" / "audio").exists()
         assert (data_dir / "uploads" / "maintenance").exists()
 
-        # Verify SPA deep links work when served cleanly on Render
-        for route in ("/", "/login", "/register", "/org-login", "/org-dashboard", "/dashboard"):
+        # Verify SPA deep links work on page refresh without intercepting API or Swagger docs
+        for route in ("/", "/login", "/register", "/org-login", "/org-dashboard", "/org-dashboard/reports", "/dashboard", "/dashboard/reports", "/dashboard/analytics"):
             page = client.get(route)
             assert page.status_code == 200, f"SPA route failed: {route}"
+            assert "text/html" in page.headers.get("content-type", "")
+
+        hero_img = client.get("/hero-city.jpg")
+        assert hero_img.status_code == 200
+
+        docs_page = client.get("/docs")
+        assert docs_page.status_code == 200
+        assert "Swagger UI" in docs_page.text
+
+        openapi_spec = client.get("/openapi.json")
+        assert openapi_spec.status_code == 200
+        assert "paths" in openapi_spec.json()
+
+        missing_api = client.get("/api/does-not-exist")
+        assert missing_api.status_code == 404
+        assert missing_api.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_single_service_render_manifest_uses_repo_root():
+    render_cfg = (PROJECT_ROOT / "render.yaml").read_text(encoding="utf-8")
+    assert "rootDir: backend" not in render_cfg
+    assert "pip install -r backend/requirements.txt" in render_cfg
+    assert "npm --prefix frontend ci && npm --prefix frontend run build" in render_cfg
+    assert "uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT" in render_cfg
 
 
 def test_postgres_url_normalization_and_no_hardcoded_localhost_api_urls(monkeypatch):

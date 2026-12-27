@@ -111,29 +111,26 @@ if DIST_DIR.exists():
     if (DIST_DIR / "assets").exists():
         app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="frontend-assets")
 
-    @app.get("/", include_in_schema=False)
-    @app.get("/login", include_in_schema=False)
-    @app.get("/register", include_in_schema=False)
-    @app.get("/forgot-password", include_in_schema=False)
-    @app.get("/org-login", include_in_schema=False)
-    @app.get("/org-dashboard", include_in_schema=False)
-    @app.get("/org-dashboard/{subpath:path}", include_in_schema=False)
-    @app.get("/dashboard", include_in_schema=False)
-    @app.get("/dashboard/{subpath:path}", include_in_schema=False)
-    def serve_spa(subpath: str = ""):
-        return FileResponse(str(DIST_DIR / "index.html"))
+    _DIST_ROOT = DIST_DIR.resolve()
+    _RESERVED_PREFIXES = ("api/", "uploads/")
+    _RESERVED_EXACT = {"api", "uploads", "docs", "redoc", "openapi.json", "docs/oauth2-redirect"}
 
-    @app.get("/hero-city.jpg", include_in_schema=False)
-    @app.get("/river-then.jpg", include_in_schema=False)
-    @app.get("/river-now.jpg", include_in_schema=False)
-    @app.get("/journey-intel.jpg", include_in_schema=False)
-    @app.get("/journey-beyond.jpg", include_in_schema=False)
-    def serve_public_image(request: Request):
-        fname = request.url.path.lstrip("/")
-        img = DIST_DIR / fname
-        if not img.exists():
-            raise HTTPException(status_code=404, detail=f"Asset {fname} not found.")
-        return FileResponse(str(img))
+    @app.get("/", include_in_schema=False)
+    def serve_spa_root():
+        return FileResponse(str(DIST_DIR / "index.html"), headers={"Cache-Control": "no-cache"})
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa_catch_all(full_path: str):
+        clean_path = full_path.lstrip("/")
+        if clean_path in _RESERVED_EXACT or clean_path.startswith(_RESERVED_PREFIXES):
+            raise HTTPException(status_code=404, detail="Not Found")
+
+        if clean_path:
+            candidate = (_DIST_ROOT / clean_path).resolve()
+            if candidate.is_relative_to(_DIST_ROOT) and candidate.is_file():
+                return FileResponse(str(candidate))
+
+        return FileResponse(str(DIST_DIR / "index.html"), headers={"Cache-Control": "no-cache"})
 elif FRONTEND_DIR.exists():
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIR)), name="frontend-assets")
 

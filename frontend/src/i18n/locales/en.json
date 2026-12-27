@@ -470,7 +470,9 @@
       "What should the municipal team do first?",
       "Where are potential drainage blockages?",
       "Which locations have no sensors but predicted risk?"
-    ]
+    ],
+    "stopSpeaking": "Stop Speaking",
+    "sending": "Analysing catchment telemetry..."
   },
   "voiceReport": {
     "tabReport": "Voice Report",
@@ -500,7 +502,7 @@
     "capture": "Capture",
     "retake": "Retake",
     "removePhoto": "Remove",
-    "citizenPhotoNote": "Voice & GPS reporting active. Photo uploads and full text editing are enabled for authorised municipal staff.",
+    "citizenPhotoNote": "Capture live photos or upload JPG, PNG, or WebP evidence with your report.",
     "submitConfirm": "Confirm & Submit Report",
     "submitting": "Saving Report...",
     "savedTitle": "Report Saved & Connected",
@@ -510,7 +512,12 @@
     "resetNew": "New Voice Report",
     "askStatusBtn": "Check Status via AI",
     "noSpeechErr": "Speech could not be recognised clearly. Check microphone permission or try again.",
-    "duplicateErr": "This report was just submitted. Please check your saved Report ID below."
+    "duplicateErr": "This report was just submitted. Please check your saved Report ID below.",
+    "micActive": "Mic Active",
+    "micInactive": "Mic Inactive",
+    "retryMic": "Retry Mic",
+    "retryGps": "Retry GPS",
+    "gpsDetecting": "Detecting GPS..."
   },
   "orgAuth": {
     "orgSwitchPrompt": "Representing an NGO, Municipal Partner, or Engineering Team?",

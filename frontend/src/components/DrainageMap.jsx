@@ -25,12 +25,12 @@ function buildDrainDivIcon(drain) {
   const color = RISK_COLORS[status] || RISK_COLORS.unknown;
   const isSensor = drain.has_sensor;
   const ringStyle = isSensor
-    ? `border: 2.5px solid #EAE0FF; border-radius: 50%;`
-    : `border: 2.5px dashed #FBBF24; border-radius: 7px;`;
+    ? `border: 2.5px solid #FFFFFF; border-radius: 50%;`
+    : `border: 2.5px dashed #F59E0B; border-radius: 7px;`;
 
   return L.divIcon({
     className: "vrs-custom-pin",
-    html: `<div style="width:24px;height:24px;background:${color};${ringStyle}box-shadow:0 0 12px ${color}88;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#100B24;">${isSensor ? "S" : "P"}</div>`,
+    html: `<div style="width:24px;height:24px;background:${color};${ringStyle}box-shadow:0 3px 10px rgba(15,23,42,0.28);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#FFFFFF;">${isSensor ? "S" : "P"}</div>`,
     iconSize: [24, 24],
     iconAnchor: [12, 12],
   });
@@ -38,10 +38,10 @@ function buildDrainDivIcon(drain) {
 
 function buildReportDivIcon(rep) {
   const sev = (rep.linked_risk_level || rep.severity_reported || "moderate").toLowerCase();
-  const color = RISK_COLORS[sev] || "#FBBF24";
+  const color = RISK_COLORS[sev] || "#D97706";
   return L.divIcon({
     className: "vrs-report-pin",
-    html: `<div style="width:16px;height:16px;background:#1B1038;border:2px solid ${color};border-radius:4px;transform:rotate(45deg);box-shadow:0 2px 8px rgba(16,11,36,0.65);"></div>`,
+    html: `<div style="width:16px;height:16px;background:#FFFFFF;border:2.5px solid ${color};border-radius:4px;transform:rotate(45deg);box-shadow:0 2px 8px rgba(15,23,42,0.35);"></div>`,
     iconSize: [16, 16],
     iconAnchor: [8, 8],
   });
@@ -165,9 +165,9 @@ export default function DrainageMap({
 
         const marker = L.marker([d.latitude, d.longitude], { icon: buildDrainDivIcon(d) });
         marker.bindPopup(`
-          <div style="min-width:225px;font-size:12px;line-height:1.45;">
-            <div style="font-weight:700;font-size:13px;color:#D9BFFF;">${escapeHtml(d.id)} &mdash; ${escapeHtml(d.name)}</div>
-            <div style="color:#C0AFE8;margin-bottom:6px;">${escapeHtml(d.zone)} &bull; ${escapeHtml(modeLabel)}</div>
+          <div style="min-width:225px;font-size:12px;line-height:1.45;color:#25213A;">
+            <div style="font-weight:700;font-size:13px;color:#7653B5;">${escapeHtml(d.id)} &mdash; ${escapeHtml(d.name)}</div>
+            <div style="color:#68627B;margin-bottom:6px;">${escapeHtml(d.zone)} &bull; ${escapeHtml(modeLabel)}</div>
             <div><strong>${escapeHtml(t("map.riskPct"))}:</strong> ${escapeHtml(riskPct)} (${escapeHtml(t(`common.risk.${st}`))})</div>
             <div><strong>${escapeHtml(t("map.waterLevel"))}:</strong> ${escapeHtml(waterLvl)}</div>
             <div><strong>${escapeHtml(t("map.rainfall"))}:</strong> ${escapeHtml(rainVal)}</div>
@@ -240,7 +240,7 @@ export default function DrainageMap({
           gpsMarkerRef.current = L.circleMarker(coords, {
             radius: 9,
             color: "#FFFFFF",
-            fillColor: "#B65CFF",
+            fillColor: "#7653B5",
             fillOpacity: 0.95,
             weight: 3,
           }).addTo(map);

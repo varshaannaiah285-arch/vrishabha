@@ -274,6 +274,6 @@ class UserSetting(Base):
     notify_high: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     notify_reports: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     notify_maintenance: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    theme_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="dark")
+    theme_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="light")
     date_format: Mapped[str] = mapped_column(String(32), nullable=False, default="DD MMM YYYY")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)

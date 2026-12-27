@@ -14,13 +14,13 @@ const REPORT_STATUSES = [
 ];
 
 const STATUS_COLORS = {
-  Submitted: "#38BDF8",
-  "Under Review": "#A98BFF",
-  Acknowledged: "#D9BFFF",
-  Assigned: "#FBBF24",
-  "In Progress": "#FB923C",
-  Resolved: "#38BDF8",
-  Rejected: "#F87171",
+  Submitted: "#5B6EE1",
+  "Under Review": "#7C3AED",
+  Acknowledged: "#5E3F99",
+  Assigned: "#D97706",
+  "In Progress": "#EA580C",
+  Resolved: "#7653B5",
+  Rejected: "#DC2626",
 };
 
 export default function CitizenReportsView({ user, drains = [], onDataChanged, onSelectReport = null }) {
@@ -350,7 +350,7 @@ export default function CitizenReportsView({ user, drains = [], onDataChanged, o
                       <td style={{ fontSize: "0.74rem", color: "var(--muted)" }}>{new Date(r.created_at).toLocaleString()}</td>
                       <td><strong>{t(`common.risk.${risk}`, risk)}</strong></td>
                       <td>
-                        <span className="pill" style={{ fontSize: "0.66rem", borderColor: STATUS_COLORS[r.status] || "#A98BFF", color: STATUS_COLORS[r.status] || "#A98BFF" }}>
+                        <span className="pill" style={{ fontSize: "0.66rem", borderColor: STATUS_COLORS[r.status] || "#7653B5", color: STATUS_COLORS[r.status] || "#7653B5" }}>
                           {t(`common.reportStatus.${r.status}`, r.status)}
                         </span>
                       </td>
@@ -428,7 +428,7 @@ export default function CitizenReportsView({ user, drains = [], onDataChanged, o
             )}
 
             {isAdmin ? (
-              <div className="activity-item" style={{ marginBottom: 12, borderColor: "rgba(169,139,255,0.48)" }}>
+              <div className="activity-item" style={{ marginBottom: 12, borderColor: "#C9B5F5" }}>
                 <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--aqua)", marginBottom: 8 }}>{t("reports.adminActions")}</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
                   <input className="input-control" placeholder={t("reports.assignPlaceholder")} value={adminAssignTeam} onChange={(e) => setAdminAssignTeam(e.target.value)} />

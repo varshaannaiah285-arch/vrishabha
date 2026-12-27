@@ -151,7 +151,7 @@ export default function AnalyticsAndScenarioView({
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
             <div>
               <h2 style={{ fontSize: "1.15rem", display: "flex", alignItems: "center", gap: 8 }}>
-                <SlidersHorizontal size={18} color="#A98BFF" /> {t("scenario.title")}
+                <SlidersHorizontal size={18} color="#7653B5" /> {t("scenario.title")}
               </h2>
               <p style={{ color: "var(--muted)", fontSize: "0.82rem", margin: "4px 0 0" }}>{t("scenario.subtitle")}</p>
             </div>
@@ -208,16 +208,16 @@ export default function AnalyticsAndScenarioView({
                 </div>
                 <div className="risk-tile">
                   <div style={{ fontSize: "0.73rem", color: "var(--muted)" }}>{t("scenario.simulatedRisk")}</div>
-                  <strong style={{ fontSize: "1.4rem", color: "#FB923C" }}>{simResult.simulated_risk_pct}%</strong>
+                  <strong style={{ fontSize: "1.4rem", color: "#EA580C" }}>{simResult.simulated_risk_pct}%</strong>
                 </div>
                 <div className="risk-tile">
                   <div style={{ fontSize: "0.73rem", color: "var(--muted)" }}>{t("scenario.riskChange")}</div>
-                  <strong style={{ fontSize: "1.3rem", color: "#F87171" }}>+{simResult.percentage_point_change} pp</strong>
+                  <strong style={{ fontSize: "1.3rem", color: "#DC2626" }}>+{simResult.percentage_point_change} pp</strong>
                   <div style={{ fontSize: "0.7rem", color: "var(--muted)" }}>({simResult.relative_change_pct}% {t("scenario.relativeIncrease")})</div>
                 </div>
                 <div className="risk-tile">
                   <div style={{ fontSize: "0.73rem", color: "var(--muted)" }}>{t("scenario.predictedCategory")}</div>
-                  <strong style={{ fontSize: "1.3rem", color: "#D9BFFF" }}>{t(`common.risk.${simResult.risk_category}`)}</strong>
+                  <strong style={{ fontSize: "1.3rem", color: "#5E3F99" }}>{t(`common.risk.${simResult.risk_category}`)}</strong>
                 </div>
               </div>
 
@@ -226,13 +226,13 @@ export default function AnalyticsAndScenarioView({
                   <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("scenario.comparisonTitle")}</div>
                   <ResponsiveContainer width="100%" height={200}>
                     <BarChart data={simResult.per_location_comparison}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
-                      <XAxis dataKey="drain_id" stroke="#EAE0FF" fontSize={11} />
-                      <YAxis stroke="#EAE0FF" fontSize={11} domain={[0, 100]} />
-                      <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5DDFB" />
+                      <XAxis dataKey="drain_id" stroke="#68627B" fontSize={11} />
+                      <YAxis stroke="#68627B" fontSize={11} domain={[0, 100]} />
+                      <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #DDD3F8", borderRadius: 10, color: "#25213A" }} />
                       <Legend />
-                      <Bar dataKey="baseline_risk_pct" name={t("scenario.baselineRisk")} fill="#60A5FA" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="simulated_risk_pct" name={t("scenario.simulatedRisk")} fill="#B65CFF" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="baseline_risk_pct" name={t("scenario.baselineRisk")} fill="#5B6EE1" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="simulated_risk_pct" name={t("scenario.simulatedRisk")} fill="#7653B5" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -245,11 +245,11 @@ export default function AnalyticsAndScenarioView({
                     {simResult.increased_locations.map((loc) => (
                       <div key={loc.drain_id} style={{ fontSize: "0.78rem", display: "flex", justifyContent: "space-between" }}>
                         <span>{loc.drain_id} ({loc.zone})</span>
-                        <strong style={{ color: "#FB923C" }}>{loc.baseline_risk_pct}% &rarr; {loc.simulated_risk_pct}% (+{loc.percentage_point_change} pp)</strong>
+                        <strong style={{ color: "#EA580C" }}>{loc.baseline_risk_pct}% &rarr; {loc.simulated_risk_pct}% (+{loc.percentage_point_change} pp)</strong>
                       </div>
                     ))}
                   </div>
-                  <div style={{ borderTop: "1px solid var(--glass-border)", paddingTop: 8, fontSize: "0.78rem", color: "#EAE0FF" }}>
+                  <div style={{ borderTop: "1px solid var(--glass-border)", paddingTop: 8, fontSize: "0.78rem", color: "#1E293B" }}>
                     {simResult.recommended_actions.map((act) => <div key={act}>&bull; {act}</div>)}
                   </div>
                   <div style={{ fontSize: "0.72rem", color: "var(--muted)", marginTop: 6 }}>{simResult.prediction_disclaimer}</div>
@@ -310,11 +310,11 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.rainChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <AreaChart data={points} onClick={handleChartClick}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
-                  <XAxis dataKey="time" stroke="#EAE0FF" fontSize={10} />
-                  <YAxis stroke="#EAE0FF" fontSize={11} />
-                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
-                  <Area type="monotone" dataKey="rainfall_mm_hr" name={t("analytics.rainfall")} stroke="#38BDF8" fill="#38BDF8" fillOpacity={0.24} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5DDFB" />
+                  <XAxis dataKey="time" stroke="#68627B" fontSize={10} />
+                  <YAxis stroke="#68627B" fontSize={11} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #DDD3F8", borderRadius: 10, color: "#25213A" }} />
+                  <Area type="monotone" dataKey="rainfall_mm_hr" name={t("analytics.rainfall")} stroke="#5B6EE1" fill="#7653B5" fillOpacity={0.18} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -323,13 +323,13 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.waterFlowChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <LineChart data={points} onClick={handleChartClick}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
-                  <XAxis dataKey="time" stroke="#EAE0FF" fontSize={10} />
-                  <YAxis stroke="#EAE0FF" fontSize={11} />
-                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5DDFB" />
+                  <XAxis dataKey="time" stroke="#68627B" fontSize={10} />
+                  <YAxis stroke="#68627B" fontSize={11} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #DDD3F8", borderRadius: 10, color: "#25213A" }} />
                   <Legend />
-                  <Line type="monotone" dataKey="water_level_cm" name={t("analytics.waterLevel")} stroke="#B65CFF" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
-                  <Line type="monotone" dataKey="flow_rate_lps" name={t("live.flowRate")} stroke="#38BDF8" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
+                  <Line type="monotone" dataKey="water_level_cm" name={t("analytics.waterLevel")} stroke="#7653B5" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
+                  <Line type="monotone" dataKey="flow_rate_lps" name={t("live.flowRate")} stroke="#5B6EE1" strokeWidth={2.2} dot={{ r: 3 }} activeDot={{ r: 6, onClick: (_e, d) => d?.payload && setClickedEvent(d.payload) }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -338,13 +338,13 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.comparisonChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <BarChart data={comparison}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
-                  <XAxis dataKey="drain_id" stroke="#EAE0FF" fontSize={11} />
-                  <YAxis stroke="#EAE0FF" fontSize={11} />
-                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5DDFB" />
+                  <XAxis dataKey="drain_id" stroke="#68627B" fontSize={11} />
+                  <YAxis stroke="#68627B" fontSize={11} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #DDD3F8", borderRadius: 10, color: "#25213A" }} />
                   <Legend />
-                  <Bar dataKey="risk_pct" name={t("analytics.riskPct")} fill="#FB923C" radius={[4, 4, 0, 0]} onClick={handleComparisonBarClick} style={{ cursor: "pointer" }} />
-                  <Bar dataKey="historical_incidents" name={t("analytics.incidentFlag")} fill="#A98BFF" radius={[4, 4, 0, 0]} onClick={handleComparisonBarClick} style={{ cursor: "pointer" }} />
+                  <Bar dataKey="risk_pct" name={t("analytics.riskPct")} fill="#EA580C" radius={[4, 4, 0, 0]} onClick={handleComparisonBarClick} style={{ cursor: "pointer" }} />
+                  <Bar dataKey="historical_incidents" name={t("analytics.incidentFlag")} fill="#5B6EE1" radius={[4, 4, 0, 0]} onClick={handleComparisonBarClick} style={{ cursor: "pointer" }} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -353,11 +353,11 @@ export default function AnalyticsAndScenarioView({
               <div style={{ fontWeight: 700, fontSize: "0.85rem", marginBottom: 6 }}>{t("analytics.distChart")}</div>
               <ResponsiveContainer width="100%" height={205}>
                 <BarChart data={riskDistArray}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(169,139,255,0.18)" />
-                  <XAxis dataKey="name" stroke="#EAE0FF" fontSize={11} />
-                  <YAxis stroke="#EAE0FF" fontSize={11} allowDecimals={false} />
-                  <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, color: "#FFFFFF" }} />
-                  <Bar dataKey="count" name={t("map.drainNodes")} fill="#60A5FA" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5DDFB" />
+                  <XAxis dataKey="name" stroke="#68627B" fontSize={11} />
+                  <YAxis stroke="#68627B" fontSize={11} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #DDD3F8", borderRadius: 10, color: "#25213A" }} />
+                  <Bar dataKey="count" name={t("map.drainNodes")} fill="#7653B5" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

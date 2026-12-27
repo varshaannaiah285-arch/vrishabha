@@ -245,12 +245,6 @@ async def create_report(
         if extra and extra.filename:
             all_photo_uploads.append(extra)
 
-    if all_photo_uploads and current_user and current_user.role == "Citizen":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Image uploads and camera attachments are restricted to authorised staff and administrators.",
-        )
-
     effective_reporter = (
         current_user.full_name
         if current_user and (not reporter_name.strip() or reporter_name.strip() == "Anonymous Citizen")

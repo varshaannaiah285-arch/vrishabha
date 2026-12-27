@@ -5,18 +5,20 @@ import {
   Camera,
   CheckCircle2,
   ImagePlus,
+  Loader2,
   LocateFixed,
   Mic,
   MicOff,
   RotateCcw,
   Send,
+  Square,
   Trash2,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 import { SUPPORTED_LANGS } from "../i18n";
-import { dashboardApi } from "../services/api";
+import { apiUrl, dashboardApi } from "../services/api";
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -35,14 +37,16 @@ export default function AIAssistantView({
   isOpenMobile = false,
   onCloseMobile = null,
   onReportSubmitted = null,
+  externalAction = null,
 }) {
   const { t, i18n } = useTranslation();
-  const isCitizen = user?.role === "Citizen";
-  const canAttachPhotos = Boolean(user && !isCitizen);
+  const canAttachPhotos = Boolean(user);
 
   const [activeMode, setActiveMode] = useState("report"); // "report" | "ask"
   const [assistantLang, setAssistantLang] = useState(i18n.language || "en");
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechError, setSpeechError] = useState("");
 
   // Voice capture state (shared timer & recording refs)
   const [recording, setRecording] = useState(false);
@@ -55,10 +59,14 @@ export default function AIAssistantView({
   // Guided voice report state
   const [transcript, setTranscript] = useState("");
   const [audioBlob, setAudioBlob] = useState(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState("");
   const [understanding, setUnderstanding] = useState(null);
   const [locationText, setLocationText] = useState("");
   const [selectedDrainId, setSelectedDrainId] = useState(contextData.selectedDrainId || "");
   const [gpsCoords, setGpsCoords] = useState(null); // { lat, lon } | null
+  const [gpsAddress, setGpsAddress] = useState("");
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState("");
   const [gpsStatusMsg, setGpsStatusMsg] = useState("");
 
   // Authorised staff/admin photo capture & upload state
@@ -79,6 +87,8 @@ export default function AIAssistantView({
   const recognitionRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
+  const latestAudioBlobRef = useRef(null);
+  const recEndedRef = useRef(false);
   const timerRef = useRef(null);
   const liveTranscriptRef = useRef("");
   const stopSafetyTimerRef = useRef(null);
@@ -89,12 +99,22 @@ export default function AIAssistantView({
   const cameraStreamRef = useRef(null);
   const uploadInputRef = useRef(null);
   const mobileCameraInputRef = useRef(null);
+  const askTextareaRef = useRef(null);
+  const voicesRef = useRef([]);
 
   useEffect(() => {
     dashboardApi
       .getAssistantLanguages()
       .then((res) => setSpeechBackendConfigured(Boolean(res?.speech_backend_configured)))
       .catch(() => {});
+
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      const syncVoices = () => {
+        voicesRef.current = window.speechSynthesis.getVoices() || [];
+      };
+      syncVoices();
+      window.speechSynthesis.onvoiceschanged = syncVoices;
+    }
   }, []);
 
   useEffect(() => {
@@ -128,16 +148,43 @@ export default function AIAssistantView({
   const currentLangMeta = SUPPORTED_LANGS.find((l) => l.code === assistantLang) || SUPPORTED_LANGS[0];
   const quickPrompts = t("ai.prompts", { returnObjects: true }) || [];
 
+  function stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+  }
+
   function speakText(text, langCode) {
-    if (!text || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    const meta = SUPPORTED_LANGS.find((l) => l.code === langCode) || SUPPORTED_LANGS[0];
-    utter.lang = meta.locale;
-    const voices = window.speechSynthesis.getVoices();
-    const match = voices.find((v) => v.lang.toLowerCase().startsWith(langCode));
-    if (match) utter.voice = match;
-    window.speechSynthesis.speak(utter);
+    setSpeechError("");
+    if (!text) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setSpeechError("Voice playback is not supported in this browser.");
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const meta = SUPPORTED_LANGS.find((l) => l.code === langCode) || SUPPORTED_LANGS[0];
+      utter.lang = meta.locale;
+      utter.rate = 0.98;
+      const voices = voicesRef.current?.length ? voicesRef.current : window.speechSynthesis.getVoices();
+      const match = voices.find((v) => v.lang.toLowerCase().startsWith(langCode));
+      if (match) utter.voice = match;
+      utter.onstart = () => setIsSpeaking(true);
+      utter.onend = () => setIsSpeaking(false);
+      utter.onerror = (ev) => {
+        setIsSpeaking(false);
+        if (ev?.error && ev.error !== "interrupted" && ev.error !== "canceled") {
+          setSpeechError(`Voice playback issue (${ev.error}). Text response remains visible above.`);
+        }
+      };
+      setIsSpeaking(true);
+      window.speechSynthesis.speak(utter);
+    } catch (err) {
+      setIsSpeaking(false);
+      setSpeechError(err?.message || "Could not play spoken response.");
+    }
   }
 
   async function analyzeRecognisedTranscript(text, opts = {}) {
@@ -210,7 +257,7 @@ export default function AIAssistantView({
 
     let finalText = (capturedSpeechText || "").trim();
 
-    // Only call backend /api/assistant/transcribe when MediaRecorder captured audio AND Web Speech produced no text
+    // Always send captured audio Blob to FastAPI /api/assistant/transcribe when Web Speech returned no text
     if (!finalText && capturedAudioBlob && capturedAudioBlob.size > 0) {
       setProcessingSpeech(true);
       try {
@@ -220,11 +267,21 @@ export default function AIAssistantView({
         const stt = await dashboardApi.transcribeAudio(fd);
         if (stt.available && stt.transcript) {
           finalText = stt.transcript.trim();
-        } else if (stt.message) {
-          setVoiceError(stt.message);
+        } else {
+          setVoiceNote("Audio recorded and playable below. Edit/type description below (set OPENAI_API_KEY, GEMINI_API_KEY, or GROQ_API_KEY for server Speech-to-Text).");
+          if (stt.message && speechBackendConfigured) {
+            setVoiceError(stt.message);
+          } else {
+            setVoiceError("");
+          }
+          if (activeMode === "ask") {
+            askTextareaRef.current?.focus();
+          }
+          return;
         }
       } catch (err) {
         setVoiceError(err.message);
+        return;
       } finally {
         setProcessingSpeech(false);
       }
@@ -238,6 +295,7 @@ export default function AIAssistantView({
       setVoiceError("");
       setAskInput(finalText);
       setVoiceNote(t("ai.editHint"));
+      askTextareaRef.current?.focus();
       return;
     }
 
@@ -252,21 +310,20 @@ export default function AIAssistantView({
     await analyzeRecognisedTranscript(finalText);
   }
 
-  async function startMediaRecorderCapture() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setVoiceError("Audio capture is not supported in this browser.");
+  async function startMediaRecorderCapture({ finalizeOnStop = true } = {}) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (finalizeOnStop) setVoiceError("Audio capture is not supported in this browser.");
       return false;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
-      const preferredMime =
-        typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-          ? "audio/webm;codecs=opus"
-          : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm")
-          ? "audio/webm"
-          : "";
+      const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "";
       const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
       chunksRef.current = [];
       mr.ondataavailable = (e) => {
@@ -275,24 +332,37 @@ export default function AIAssistantView({
       mr.onstop = () => {
         stream.getTracks().forEach((tr) => tr.stop());
         const blob = chunksRef.current.length ? new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" }) : null;
-        if (blob) setAudioBlob(blob);
-        finishRecording(blob, liveTranscriptRef.current);
+        latestAudioBlobRef.current = blob;
+        if (blob) {
+          setAudioBlob(blob);
+          setAudioPreviewUrl((prevUrl) => {
+            if (prevUrl) URL.revokeObjectURL(prevUrl);
+            return URL.createObjectURL(blob);
+          });
+        }
+        if (finalizeOnStop || (recEndedRef.current && !finishedCaptureRef.current)) {
+          finishRecording(blob, liveTranscriptRef.current);
+        }
       };
       mediaRecorderRef.current = mr;
       mr.start(250);
-      setRecording(true);
-      setVoiceNote(`${t("voiceReport.recording")} (${currentLangMeta.label})`);
-      if (!timerRef.current) {
-        timerRef.current = setInterval(() => setRecSeconds((s) => s + 1), 1000);
+      if (finalizeOnStop) {
+        setRecording(true);
+        setVoiceNote(`${t("voiceReport.recording")} (${currentLangMeta.label})`);
+        if (!timerRef.current) {
+          timerRef.current = setInterval(() => setRecSeconds((s) => s + 1), 1000);
+        }
       }
       return true;
     } catch (err) {
-      if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
-        setVoiceError(formatSpeechError("not-allowed"));
-      } else if (err?.name === "NotFoundError" || err?.name === "DevicesNotFoundError") {
-        setVoiceError(formatSpeechError("audio-capture"));
-      } else {
-        setVoiceError(err?.message || "Could not access microphone.");
+      if (finalizeOnStop) {
+        if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+          setVoiceError(formatSpeechError("not-allowed"));
+        } else if (err?.name === "NotFoundError" || err?.name === "DevicesNotFoundError") {
+          setVoiceError(formatSpeechError("audio-capture"));
+        } else {
+          setVoiceError(err?.message || "Could not access microphone.");
+        }
       }
       return false;
     }
@@ -303,6 +373,8 @@ export default function AIAssistantView({
     setVoiceNote("");
     setSubmitError("");
     liveTranscriptRef.current = "";
+    latestAudioBlobRef.current = null;
+    recEndedRef.current = false;
     finishedCaptureRef.current = false;
     recErrorRef.current = "";
     setRecSeconds(0);
@@ -315,17 +387,11 @@ export default function AIAssistantView({
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      if (!speechBackendConfigured) {
-        setVoiceError(
-          "Web Speech API is not supported in this browser. Open this app in Google Chrome over HTTPS, OR configure OPENAI_API_KEY / GEMINI_API_KEY on the server."
-        );
-        return;
-      }
-      startMediaRecorderCapture();
+      startMediaRecorderCapture({ finalizeOnStop: true });
       return;
     }
 
-    // Start Chrome Web Speech API synchronously inside the click gesture (no competing MediaRecorder stream)
+    // Start Chrome Web Speech API synchronously inside the click gesture, plus background MediaRecorder for real audio capture
     try {
       const rec = new SpeechRec();
       rec.lang = currentLangMeta.locale;
@@ -339,6 +405,7 @@ export default function AIAssistantView({
         if (!timerRef.current) {
           timerRef.current = setInterval(() => setRecSeconds((s) => s + 1), 1000);
         }
+        startMediaRecorderCapture({ finalizeOnStop: false }).catch(() => {});
       };
 
       rec.onresult = (event) => {
@@ -360,13 +427,14 @@ export default function AIAssistantView({
 
       rec.onerror = async (ev) => {
         const code = ev?.error || "unknown";
-        // If Chrome hits network error (e.g., offline/embedded preview) and server STT IS configured, fall back seamlessly
         if ((code === "network" || code === "service-not-allowed") && speechBackendConfigured) {
           recErrorRef.current = "";
           try { rec.abort(); } catch {}
           finishedCaptureRef.current = false;
           setVoiceNote("Switching to server Speech-to-Text...");
-          await startMediaRecorderCapture();
+          if (!mediaRecorderRef.current || mediaRecorderRef.current.state === "inactive") {
+            await startMediaRecorderCapture({ finalizeOnStop: true });
+          }
           return;
         }
         if (code !== "aborted") {
@@ -376,20 +444,23 @@ export default function AIAssistantView({
       };
 
       rec.onend = () => {
-        // Only finalize if MediaRecorder isn't actively recording a fallback capture
-        if (!mediaRecorderRef.current || mediaRecorderRef.current.state === "inactive") {
-          finishRecording(null, liveTranscriptRef.current);
+        recEndedRef.current = true;
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+          try {
+            mediaRecorderRef.current.stop();
+            // Let mr.onstop call finishRecording once the recorded audio Blob is ready
+            return;
+          } catch {}
         }
+        finishRecording(latestAudioBlobRef.current, liveTranscriptRef.current);
       };
 
       recognitionRef.current = rec;
       rec.start();
     } catch (err) {
-      if (speechBackendConfigured) {
-        startMediaRecorderCapture();
-      } else {
-        setVoiceError(err?.message || formatSpeechError("audio-capture"));
-      }
+      startMediaRecorderCapture({ finalizeOnStop: true }).then((ok) => {
+        if (!ok) setVoiceError(err?.message || formatSpeechError("audio-capture"));
+      });
     }
   }
 
@@ -401,34 +472,43 @@ export default function AIAssistantView({
       timerRef.current = null;
     }
 
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-      mediaRecorderRef.current.stop();
-      return;
-    }
-
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
       } catch {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+          mediaRecorderRef.current.stop();
+          return;
+        }
         finishRecording(null, liveTranscriptRef.current);
         return;
       }
-      // Give Chrome up to 1.2s to emit final onresult + onend before finalizing
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try { mediaRecorderRef.current.stop(); } catch {}
+      }
       stopSafetyTimerRef.current = setTimeout(() => {
         finishRecording(null, liveTranscriptRef.current);
       }, 1200);
       return;
     }
 
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+      return;
+    }
+
     finishRecording(null, liveTranscriptRef.current);
   }
 
-  function handleRequestGps() {
-    setGpsStatusMsg("");
+  function handleRequestGps(allowLowAccuracyFallback = true) {
+    setGpsError("");
     if (!navigator.geolocation) {
-      setGpsStatusMsg(t("voiceReport.gpsDenied"));
+      setGpsStatusMsg("");
+      setGpsError(t("voiceReport.gpsDenied"));
       return;
     }
+    setGpsLoading(true);
+    setGpsStatusMsg(t("voiceReport.gpsDetecting"));
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const coords = {
@@ -437,22 +517,124 @@ export default function AIAssistantView({
         };
         setGpsCoords(coords);
         setGpsStatusMsg(`${t("voiceReport.gpsCaptured")}: ${coords.lat}, ${coords.lon}`);
+        let resolvedAddress = "";
+        let autoMatchedDrain = "";
+        try {
+          const geo = await dashboardApi.reverseGeocode(coords.lat, coords.lon);
+          if (geo?.short_label || geo?.address) {
+            resolvedAddress = geo.short_label || geo.address;
+            setGpsAddress(resolvedAddress);
+            setLocationText(resolvedAddress);
+          } else if (!locationText.trim()) {
+            setLocationText(`GPS (${coords.lat}, ${coords.lon})`);
+          }
+          if (geo?.nearest_drain?.drain_id && !selectedDrainId) {
+            autoMatchedDrain = geo.nearest_drain.drain_id;
+            setSelectedDrainId(autoMatchedDrain);
+          }
+        } catch {
+          if (!locationText.trim()) {
+            setLocationText(`GPS (${coords.lat}, ${coords.lon})`);
+          }
+        } finally {
+          setGpsLoading(false);
+        }
+
         if (transcript.trim()) {
-          await analyzeRecognisedTranscript(transcript, { lat: coords.lat, lon: coords.lon, speak: false });
+          await analyzeRecognisedTranscript(transcript, {
+            lat: coords.lat,
+            lon: coords.lon,
+            locationText: resolvedAddress || locationText,
+            drainId: autoMatchedDrain || selectedDrainId,
+            speak: false,
+          });
         }
       },
-      () => {
+      (err) => {
+        if (err?.code === 3 && allowLowAccuracyFallback) {
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+              const coords = {
+                lat: Number(pos.coords.latitude.toFixed(5)),
+                lon: Number(pos.coords.longitude.toFixed(5)),
+              };
+              setGpsCoords(coords);
+              setGpsStatusMsg(`${t("voiceReport.gpsCaptured")}: ${coords.lat}, ${coords.lon}`);
+              try {
+                const geo = await dashboardApi.reverseGeocode(coords.lat, coords.lon);
+                const resolved = geo?.short_label || geo?.address || "";
+                if (resolved) {
+                  setGpsAddress(resolved);
+                  setLocationText(resolved);
+                } else if (!locationText.trim()) {
+                  setLocationText(`GPS (${coords.lat}, ${coords.lon})`);
+                }
+                if (geo?.nearest_drain?.drain_id && !selectedDrainId) {
+                  setSelectedDrainId(geo.nearest_drain.drain_id);
+                }
+              } catch {
+                if (!locationText.trim()) setLocationText(`GPS (${coords.lat}, ${coords.lon})`);
+              } finally {
+                setGpsLoading(false);
+              }
+            },
+            (fallbackErr) => {
+              setGpsLoading(false);
+              setGpsStatusMsg("");
+              setGpsCoords(null);
+              setGpsAddress("");
+              if (fallbackErr?.code === 1) {
+                setGpsError("Location permission was denied. Allow GPS access in browser settings, click Retry GPS, or type your street/area manually below.");
+              } else {
+                setGpsError("GPS location unavailable or timed out. Click Retry GPS or enter your street/area manually below.");
+              }
+            },
+            { enableHighAccuracy: false, timeout: 7000, maximumAge: 60000 }
+          );
+          return;
+        }
+        setGpsLoading(false);
+        setGpsStatusMsg("");
         setGpsCoords(null);
-        setGpsStatusMsg(t("voiceReport.gpsDenied"));
+        setGpsAddress("");
+        if (err?.code === 1) {
+          setGpsError("Location permission was denied. Allow GPS access in browser settings, click Retry GPS, or type your street/area manually below.");
+        } else if (err?.code === 2) {
+          setGpsError("Device GPS position is currently unavailable. Retry GPS or type your street/area manually below.");
+        } else if (err?.code === 3) {
+          setGpsError("GPS location request timed out. Click Retry GPS or enter your address manually below.");
+        } else {
+          setGpsError(t("voiceReport.gpsDenied"));
+        }
       },
-      { enableHighAccuracy: true, timeout: 6000 }
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
     );
   }
 
+  useEffect(() => {
+    if (!externalAction?.seq) return;
+    if (externalAction.type === "camera") {
+      setActiveMode("report");
+      openCamera();
+    } else if (externalAction.type === "mic") {
+      if (recording) stopVoiceCapture();
+      else startVoiceCapture();
+    }
+  }, [externalAction?.seq]);
+
   async function openCamera() {
     setCameraError("");
+    setActiveMode("report");
+    if (!canAttachPhotos) {
+      setCameraError(t("voiceReport.citizenPhotoNote"));
+      return;
+    }
+    if (!window.isSecureContext) {
+      setCameraError("Camera access requires a secure HTTPS connection (or localhost for local development).");
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
-      mobileCameraInputRef.current?.click();
+      setCameraError("Live browser camera preview is unavailable here. Use Upload Image to select a photo.");
       return;
     }
     try {
@@ -465,8 +647,14 @@ export default function AIAssistantView({
           videoRef.current.play().catch(() => {});
         }
       }, 60);
-    } catch {
-      mobileCameraInputRef.current?.click();
+    } catch (err) {
+      if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+        setCameraError("Camera permission was denied. Allow Camera in browser settings or use Upload Image below.");
+      } else if (err?.name === "NotFoundError" || err?.name === "DevicesNotFoundError") {
+        setCameraError("No camera device detected. You can still upload a photo file using Upload Image.");
+      } else {
+        setCameraError(err?.message || "Could not start device camera. Use Upload Image as a fallback.");
+      }
     }
   }
 
@@ -576,9 +764,15 @@ export default function AIAssistantView({
   function resetVoiceReportForm() {
     setTranscript("");
     setAudioBlob(null);
+    setAudioPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return "";
+    });
     setUnderstanding(null);
     setLocationText("");
     setGpsCoords(null);
+    setGpsAddress("");
+    setGpsError("");
     setGpsStatusMsg("");
     setAttachedImages([]);
     setSavedReportResult(null);
@@ -660,7 +854,7 @@ export default function AIAssistantView({
         </div>
       </div>
 
-      {/* Mode Switcher: Voice Report vs Ask AI + AutoSpeak */}
+      {/* Section 1: Mode Switcher (Voice Report vs Ask AI) + Spoken Controls */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 8 }}>
         <div className="lang-pills">
           <button
@@ -679,16 +873,31 @@ export default function AIAssistantView({
           </button>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "0.7rem", color: "var(--aqua)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "0.7rem", color: "#5E3F99" }}>
           <span>{currentLangMeta.short}</span>
+          {isSpeaking && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ padding: "2px 7px", fontSize: "0.66rem", color: "#DC2626", borderColor: "#FCA5A5" }}
+              onClick={stopSpeaking}
+              aria-label={t("ai.stopSpeaking")}
+              title={t("ai.stopSpeaking")}
+            >
+              <Square size={10} /> {t("ai.stop")}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm"
             style={{ padding: "2px 6px" }}
-            onClick={() => setAutoSpeak((v) => !v)}
+            onClick={() => {
+              if (autoSpeak) stopSpeaking();
+              setAutoSpeak((v) => !v);
+            }}
             title={t("ai.autoSpeak")}
           >
-            {autoSpeak ? <Volume2 size={13} color="#A98BFF" /> : <VolumeX size={13} />}
+            {autoSpeak ? <Volume2 size={13} color="#7653B5" /> : <VolumeX size={13} />}
           </button>
           {activeMode === "ask" && (
             <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "2px 6px" }} onClick={() => setMessages([])} title={t("ai.clear")}>
@@ -698,56 +907,131 @@ export default function AIAssistantView({
         </div>
       </div>
 
-      {/* Glowing Mic Hero Section */}
+      {/* Section 2: Microphone Recording & Camera Quick Capture Dock */}
       <div className="ai-mic-card">
-        <div className={`voice-wave ${recording ? "active" : ""}`}>
-          <span /><span /><span /><span /><span />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", marginBottom: 4 }}>
+          <span
+            className="pill"
+            style={{
+              fontSize: "0.62rem",
+              background: recording ? "#FEE2E2" : "#FFFFFF",
+              color: recording ? "#B91C1C" : "#5E3F99",
+              borderColor: recording ? "#FCA5A5" : "#C9B5F5",
+            }}
+          >
+            {recording ? t("voiceReport.micActive") : t("voiceReport.micInactive")}
+          </span>
+          <div className={`voice-wave ${recording ? "active" : ""}`}>
+            <span /><span /><span /><span /><span />
+          </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>
+            <button
+              type="button"
+              onClick={recording ? stopVoiceCapture : startVoiceCapture}
+              aria-label={recording ? t("voiceReport.stopRec") : t("voiceReport.startRec")}
+              title={recording ? t("voiceReport.stopRec") : t("voiceReport.startRec")}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: "50%",
+                flexShrink: 0,
+                border: recording ? "2px solid #DC2626" : "2px solid #C9B5F5",
+                background: recording
+                  ? "linear-gradient(135deg, #EF4444, #DC2626)"
+                  : "linear-gradient(135deg, #7653B5, #5B6EE1)",
+                color: "#FFFFFF",
+                display: "grid",
+                placeItems: "center",
+                cursor: "pointer",
+                boxShadow: recording ? "0 0 18px rgba(220,38,38,0.4)" : "0 6px 16px rgba(118,83,181,0.3)",
+              }}
+            >
+              {recording ? <MicOff size={20} /> : <Mic size={20} />}
+            </button>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: recording ? "#DC2626" : "#25213A" }}>
+                {recording ? t("voiceReport.stopRec") : t("voiceReport.startRec")}
+              </div>
+              <div style={{ fontSize: "0.7rem", color: "#68627B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {recording
+                  ? `${t("voiceReport.duration")}: ${formatDuration(recSeconds)}`
+                  : processingSpeech
+                  ? t("voiceReport.processing")
+                  : `${t("voiceReport.langActive")}: ${currentLangMeta.label}`}
+              </div>
+            </div>
+          </div>
+
+          {/* Right-Side Camera Quick Capture Button */}
           <button
             type="button"
-            onClick={recording ? stopVoiceCapture : startVoiceCapture}
-            aria-label={recording ? t("voiceReport.stopRec") : t("voiceReport.startRec")}
+            onClick={() => {
+              setActiveMode("report");
+              cameraOpen ? closeCamera() : openCamera();
+            }}
+            aria-label={t("voiceReport.takePhoto")}
+            title={t("voiceReport.takePhoto")}
             style={{
-              width: 54,
-              height: 54,
-              borderRadius: "50%",
-              border: recording ? "2px solid #F87171" : "2px solid #D9BFFF",
-              background: recording
-                ? "linear-gradient(135deg, #F87171, #DC2626)"
-                : "linear-gradient(135deg, #D9BFFF, #A98BFF, #B65CFF)",
-              color: "#100B24",
+              width: 44,
+              height: 44,
+              borderRadius: "12px",
+              flexShrink: 0,
+              border: cameraOpen ? "2px solid #7653B5" : "1px solid #C9B5F5",
+              background: cameraOpen ? "#7653B5" : "#FFFFFF",
+              color: cameraOpen ? "#FFFFFF" : "#5E3F99",
               display: "grid",
               placeItems: "center",
               cursor: "pointer",
-              boxShadow: recording ? "0 0 22px rgba(248,113,113,0.6)" : "0 0 24px rgba(182,92,255,0.52)",
+              position: "relative",
+              boxShadow: "0 4px 12px rgba(118, 83, 181, 0.14)",
             }}
           >
-            {recording ? <MicOff size={22} /> : <Mic size={22} />}
+            <Camera size={19} />
+            {attachedImages.length > 0 && (
+              <span
+                style={{
+                  position: "absolute",
+                  top: -5,
+                  right: -5,
+                  background: "#7653B5",
+                  color: "#FFFFFF",
+                  fontSize: "0.62rem",
+                  fontWeight: 700,
+                  borderRadius: "999px",
+                  padding: "1px 5px",
+                }}
+              >
+                {attachedImages.length}
+              </span>
+            )}
           </button>
-          <div>
-            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: recording ? "#F87171" : "var(--soft-white)" }}>
-              {recording ? t("voiceReport.stopRec") : t("voiceReport.startRec")}
-            </div>
-            <div style={{ fontSize: "0.71rem", color: "var(--muted)" }}>
-              {recording
-                ? `${t("voiceReport.duration")}: ${formatDuration(recSeconds)}`
-                : processingSpeech
-                ? t("voiceReport.processing")
-                : `${t("voiceReport.langActive")}: ${currentLangMeta.label}`}
-            </div>
-          </div>
         </div>
-        {voiceNote && <div style={{ fontSize: "0.71rem", color: "var(--aqua)", textAlign: "center" }}>{voiceNote}</div>}
-        {voiceError && <div style={{ fontSize: "0.71rem", color: "#F87171", textAlign: "center" }}>{voiceError}</div>}
+
+        {audioPreviewUrl && !recording && (
+          <audio controls src={audioPreviewUrl} style={{ width: "100%", height: 32, marginTop: 4 }} />
+        )}
+        {voiceNote && <div style={{ fontSize: "0.71rem", color: "#5E3F99", textAlign: "center" }}>{voiceNote}</div>}
+        {voiceError && (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+            <div style={{ fontSize: "0.71rem", color: "#DC2626", textAlign: "center" }}>{voiceError}</div>
+            <button type="button" className="btn btn-outline btn-sm" style={{ padding: "2px 8px", fontSize: "0.68rem" }} onClick={startVoiceCapture}>
+              <RotateCcw size={11} /> {t("voiceReport.retryMic")}
+            </button>
+          </div>
+        )}
+        {speechError && <div style={{ fontSize: "0.7rem", color: "#B45309", textAlign: "center" }}>{speechError}</div>}
+        {cameraError && activeMode === "ask" && <div style={{ fontSize: "0.71rem", color: "#DC2626", textAlign: "center" }}>{cameraError}</div>}
       </div>
 
       {/* Main Body: Voice Report Guided Flow OR Ask AI Chat */}
-      <div style={{ flex: 1, minHeight: 0, overflowY: activeMode === "report" ? "auto" : "hidden", paddingRight: 2, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: activeMode === "report" ? "auto" : "hidden", paddingRight: 2, display: "flex", flexDirection: "column", gap: 10 }}>
         {activeMode === "report" ? (
           savedReportResult ? (
-            <div className="activity-item" style={{ border: "1px solid rgba(169, 139, 255, 0.48)", background: "rgba(169, 139, 255, 0.14)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#D9BFFF", fontWeight: 700, marginBottom: 6 }}>
+            <div className="activity-item" style={{ border: "1px solid #C9B5F5", background: "#F6F2FF" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#5E3F99", fontWeight: 700, marginBottom: 6 }}>
                 <CheckCircle2 size={16} /> {t("voiceReport.savedTitle")}
               </div>
               <div style={{ fontSize: "0.79rem", display: "grid", gap: 4 }}>
@@ -757,7 +1041,7 @@ export default function AIAssistantView({
                 <div><strong>{t("reports.category")}:</strong> {savedReportResult.report.issue_type.replaceAll("_", " ")}</div>
                 <div>
                   <strong>{t("voiceReport.currentStatus")}:</strong>{" "}
-                  <span className="pill" style={{ background: "rgba(56,189,248,0.16)", color: "#38BDF8" }}>
+                  <span className="pill" style={{ background: "#EAE1FF", color: "#5E3F99", borderColor: "#C9B5F5" }}>
                     {t(`common.reportStatus.${savedReportResult.report.status}`, savedReportResult.report.status)}
                   </span>
                 </div>
@@ -765,6 +1049,17 @@ export default function AIAssistantView({
                   <div style={{ fontSize: "0.72rem", color: "var(--muted)", marginTop: 4 }}>
                     {savedReportResult.report.image_analysis.observation}
                   </div>
+                )}
+                {(savedReportResult.report.image_urls?.length ? savedReportResult.report.image_urls : savedReportResult.report.photo_url ? [savedReportResult.report.photo_url] : []).map((url, idx) => (
+                  <img
+                    key={idx}
+                    src={apiUrl(url)}
+                    alt={`Uploaded evidence ${idx + 1}`}
+                    style={{ marginTop: 6, maxHeight: 130, borderRadius: 8, width: "100%", objectFit: "cover", border: "1px solid #C9B5F5" }}
+                  />
+                ))}
+                {savedReportResult.report.audio_url && (
+                  <audio controls src={apiUrl(savedReportResult.report.audio_url)} style={{ width: "100%", height: 32, marginTop: 4 }} />
                 )}
               </div>
 
@@ -776,6 +1071,11 @@ export default function AIAssistantView({
                     onClick={() => speakText(`${understanding.repeat_back_speech} ${understanding.next_steps_speech}`, assistantLang)}
                   >
                     <Volume2 size={13} /> {t("voiceReport.replayVoice")}
+                  </button>
+                )}
+                {isSpeaking && (
+                  <button type="button" className="btn btn-outline btn-sm" onClick={stopSpeaking}>
+                    <Square size={12} /> {t("ai.stopSpeaking")}
                   </button>
                 )}
                 <button
@@ -795,78 +1095,34 @@ export default function AIAssistantView({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleConfirmSubmitReport} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {/* Recognised Transcript Box (always shown so user sees speech capture / staff can type or edit) */}
+            <form onSubmit={handleConfirmSubmitReport} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {/* Section 3: GPS Location Identification */}
               <div className="activity-item" style={{ padding: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <label htmlFor="voice-transcript-box" style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--aqua)" }}>
-                    {t("voiceReport.transcriptLabel")}
-                  </label>
-                  {transcript.trim() && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ padding: "2px 6px", fontSize: "0.7rem" }}
-                      onClick={() => analyzeRecognisedTranscript(transcript)}
-                    >
-                      <Bot size={12} /> {t("common.apply")}
-                    </button>
-                  )}
-                </div>
-                <textarea
-                  id="voice-transcript-box"
-                  rows={3}
-                  className="input-control"
-                  style={{ fontSize: "0.8rem", padding: "7px 9px" }}
-                  placeholder={t("voiceReport.transcriptHint")}
-                  value={transcript}
-                  readOnly={isCitizen && !transcript}
-                  onChange={(e) => setTranscript(e.target.value)}
-                />
-              </div>
-
-              {/* Repeat Back & Next Steps Understanding */}
-              {understanding && (
-                <div className="activity-item" style={{ padding: 10, borderColor: "rgba(169, 139, 255, 0.42)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <strong style={{ fontSize: "0.75rem", color: "var(--aqua)" }}>{t("voiceReport.understoodHeading")}</strong>
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      style={{ padding: "2px 7px", fontSize: "0.69rem" }}
-                      onClick={() =>
-                        speakText(
-                          `${understanding.repeat_back_speech} ${understanding.next_steps_speech}`,
-                          understanding.detected_language
-                        )
-                      }
-                    >
-                      <Volume2 size={11} /> {t("voiceReport.replayVoice")}
-                    </button>
-                  </div>
-                  <div style={{ fontSize: "0.77rem", marginBottom: 6 }}>{understanding.repeat_back_speech}</div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
-                    <span className="pill" style={{ fontSize: "0.65rem" }}>{understanding.issue_label}</span>
-                    <span className="pill" style={{ fontSize: "0.65rem" }}>{understanding.severity_label}</span>
-                  </div>
-                  <div style={{ fontSize: "0.73rem", color: "var(--muted)", borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 6 }}>
-                    <strong style={{ color: "var(--soft-white)" }}>{t("voiceReport.nextStepsHeading")}: </strong>
-                    {understanding.next_steps_speech}
-                  </div>
-                </div>
-              )}
-
-              {/* Location Identification (GPS + Confirm/Edit) */}
-              <div className="activity-item" style={{ padding: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                  <strong style={{ fontSize: "0.75rem", color: "var(--aqua)" }}>{t("voiceReport.locationHeading")}</strong>
-                  <button type="button" className="btn btn-outline btn-sm" style={{ padding: "3px 8px", fontSize: "0.7rem" }} onClick={handleRequestGps}>
-                    <LocateFixed size={12} /> {t("voiceReport.useGps")}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                  <strong style={{ fontSize: "0.75rem", color: "#5E3F99" }}>3. {t("voiceReport.locationHeading")}</strong>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    style={{ padding: "3px 8px", fontSize: "0.7rem" }}
+                    disabled={gpsLoading}
+                    onClick={handleRequestGps}
+                  >
+                    {gpsLoading ? <Loader2 size={12} /> : <LocateFixed size={12} />}
+                    {gpsLoading ? t("voiceReport.gpsDetecting") : t("voiceReport.useGps")}
                   </button>
                 </div>
                 {gpsStatusMsg && (
-                  <div style={{ fontSize: "0.71rem", color: gpsCoords ? "#38BDF8" : "#FBBF24", marginBottom: 6 }}>
+                  <div style={{ fontSize: "0.71rem", color: "#5E3F99", fontWeight: 600, marginBottom: 4 }}>
                     {gpsStatusMsg}
+                    {gpsAddress ? ` • ${gpsAddress}` : ""}
+                  </div>
+                )}
+                {gpsError && (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 6 }}>
+                    <span style={{ fontSize: "0.71rem", color: "#DC2626" }}>{gpsError}</span>
+                    <button type="button" className="btn btn-outline btn-sm" style={{ padding: "2px 6px", fontSize: "0.66rem", flexShrink: 0 }} onClick={handleRequestGps}>
+                      {t("voiceReport.retryGps")}
+                    </button>
                   </div>
                 )}
                 <input
@@ -890,88 +1146,155 @@ export default function AIAssistantView({
                 </select>
               </div>
 
-              {/* Camera & Multi-Image Upload (Authorised Staff/Admin vs Citizen Notice) */}
+              {/* Section 4: Camera & Photo Evidence (Available for Citizens & Staff) */}
               <div className="activity-item" style={{ padding: 10 }}>
-                <strong style={{ fontSize: "0.75rem", color: "var(--aqua)", display: "block", marginBottom: 6 }}>
-                  {t("voiceReport.cameraHeading")}
+                <strong style={{ fontSize: "0.75rem", color: "#5E3F99", display: "block", marginBottom: 4 }}>
+                  4. {t("voiceReport.cameraHeading")}
                 </strong>
-                {canAttachPhotos ? (
-                  <>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      <button type="button" className="btn btn-outline btn-sm" style={{ fontSize: "0.72rem" }} onClick={openCamera}>
-                        <Camera size={13} /> {t("voiceReport.takePhoto")}
-                      </button>
-                      <button type="button" className="btn btn-outline btn-sm" style={{ fontSize: "0.72rem" }} onClick={() => uploadInputRef.current?.click()}>
-                        <ImagePlus size={13} /> {t("voiceReport.uploadImage")}
-                      </button>
-                      <input
-                        ref={uploadInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        multiple
-                        style={{ display: "none" }}
-                        onChange={(e) => handleFileSelected(e.target.files)}
-                      />
-                      <input
-                        ref={mobileCameraInputRef}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        style={{ display: "none" }}
-                        onChange={(e) => handleFileSelected(e.target.files)}
-                      />
-                    </div>
+                <div style={{ fontSize: "0.69rem", color: "var(--muted)", marginBottom: 6 }}>{t("voiceReport.citizenPhotoNote")}</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-outline btn-sm" style={{ fontSize: "0.72rem" }} onClick={openCamera}>
+                    <Camera size={13} /> {t("voiceReport.takePhoto")}
+                  </button>
+                  <button type="button" className="btn btn-outline btn-sm" style={{ fontSize: "0.72rem" }} onClick={() => uploadInputRef.current?.click()}>
+                    <ImagePlus size={13} /> {t("voiceReport.uploadImage")}
+                  </button>
+                  <input
+                    ref={uploadInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    multiple
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      handleFileSelected(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <input
+                    ref={mobileCameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      handleFileSelected(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
 
-                    {cameraOpen && (
-                      <div style={{ marginTop: 8 }}>
-                        <video ref={videoRef} autoPlay playsInline style={{ width: "100%", borderRadius: 8, background: "#000", maxHeight: 160 }} />
-                        <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                          <button type="button" className="btn btn-aqua btn-sm" onClick={capturePhotoFromStream}>
-                            {t("voiceReport.capture")}
+                {cameraOpen && (
+                  <div style={{ marginTop: 8 }}>
+                    <video ref={videoRef} autoPlay playsInline style={{ width: "100%", borderRadius: 8, background: "#000", maxHeight: 165 }} />
+                    <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                      <button type="button" className="btn btn-aqua btn-sm" onClick={capturePhotoFromStream}>
+                        {t("voiceReport.capture")}
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={closeCamera}>
+                        {t("common.cancel")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {cameraError && <div style={{ color: "#B91C1C", fontSize: "0.71rem", marginTop: 6 }}>{cameraError}</div>}
+
+                {attachedImages.length > 0 && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                    {attachedImages.map((img, idx) => (
+                      <div key={idx} style={{ position: "relative", width: 76 }}>
+                        <img src={img.previewUrl} alt={`Attachment ${idx + 1}`} style={{ width: 76, height: 58, objectFit: "cover", borderRadius: 6, border: "1px solid #C9B5F5" }} />
+                        <div style={{ display: "flex", gap: 2, marginTop: 3 }}>
+                          <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 4px", fontSize: "0.62rem" }} onClick={() => { removeAttachedImage(idx); openCamera(); }}>
+                            {t("voiceReport.retake")}
                           </button>
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={closeCamera}>
-                            {t("common.cancel")}
+                          <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 4px", fontSize: "0.62rem", color: "#DC2626" }} onClick={() => removeAttachedImage(idx)}>
+                            {t("voiceReport.removePhoto")}
                           </button>
                         </div>
                       </div>
-                    )}
-
-                    {cameraError && <div style={{ color: "#FCA5A5", fontSize: "0.71rem", marginTop: 6 }}>{cameraError}</div>}
-
-                    {attachedImages.length > 0 && (
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                        {attachedImages.map((img, idx) => (
-                          <div key={idx} style={{ position: "relative", width: 72 }}>
-                            <img src={img.previewUrl} alt={`Attachment ${idx + 1}`} style={{ width: 72, height: 56, objectFit: "cover", borderRadius: 6, border: "1px solid rgba(169,139,255,0.48)" }} />
-                            <div style={{ display: "flex", gap: 2, marginTop: 3 }}>
-                              <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 4px", fontSize: "0.62rem" }} onClick={() => { removeAttachedImage(idx); openCamera(); }}>
-                                {t("voiceReport.retake")}
-                              </button>
-                              <button type="button" className="btn btn-ghost btn-sm" style={{ padding: "1px 4px", fontSize: "0.62rem", color: "#FCA5A5" }} onClick={() => removeAttachedImage(idx)}>
-                                {t("voiceReport.removePhoto")}
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div style={{ fontSize: "0.72rem", color: "var(--muted)" }}>{t("voiceReport.citizenPhotoNote")}</div>
+                    ))}
+                  </div>
                 )}
               </div>
 
+              {/* Section 5: Editable Report Description / Recognised Speech + Understanding */}
+              <div className="activity-item" style={{ padding: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                  <label htmlFor="voice-transcript-box" style={{ fontSize: "0.75rem", fontWeight: 700, color: "#5E3F99" }}>
+                    5. {t("voiceReport.transcriptLabel")}
+                  </label>
+                  {transcript.trim() && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: "2px 6px", fontSize: "0.7rem" }}
+                      onClick={() => analyzeRecognisedTranscript(transcript)}
+                    >
+                      <Bot size={12} /> {t("common.apply")}
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  id="voice-transcript-box"
+                  rows={3}
+                  className="input-control"
+                  style={{ fontSize: "0.8rem", padding: "7px 9px", resize: "vertical" }}
+                  placeholder={t("voiceReport.transcriptHint")}
+                  value={transcript}
+                  onChange={(e) => setTranscript(e.target.value)}
+                />
+
+                {understanding && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #DDD3F8" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, gap: 6 }}>
+                      <strong style={{ fontSize: "0.74rem", color: "#5E3F99" }}>{t("voiceReport.understoodHeading")}</strong>
+                      <div style={{ display: "flex", gap: 4 }}>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ padding: "2px 7px", fontSize: "0.68rem" }}
+                          onClick={() =>
+                            speakText(
+                              `${understanding.repeat_back_speech} ${understanding.next_steps_speech}`,
+                              understanding.detected_language
+                            )
+                          }
+                        >
+                          <Volume2 size={11} /> {t("voiceReport.replayVoice")}
+                        </button>
+                        {isSpeaking && (
+                          <button type="button" className="btn btn-outline btn-sm" style={{ padding: "2px 6px", fontSize: "0.68rem" }} onClick={stopSpeaking}>
+                            <Square size={10} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ fontSize: "0.77rem", marginBottom: 6 }}>{understanding.repeat_back_speech}</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+                      <span className="pill" style={{ fontSize: "0.65rem" }}>{understanding.issue_label}</span>
+                      <span className="pill" style={{ fontSize: "0.65rem" }}>{understanding.severity_label}</span>
+                    </div>
+                    <div style={{ fontSize: "0.73rem", color: "var(--muted)" }}>
+                      <strong style={{ color: "#25213A" }}>{t("voiceReport.nextStepsHeading")}: </strong>
+                      {understanding.next_steps_speech}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 6: Confirm & Submit Report */}
               {submitError && <div className="form-error" style={{ marginBottom: 0 }}>{submitError}</div>}
 
               <button type="submit" className="btn btn-aqua btn-sm" disabled={submittingReport || !transcript.trim()}>
-                {submittingReport ? t("voiceReport.submitting") : t("voiceReport.submitConfirm")}
+                {submittingReport ? t("voiceReport.submitting") : `6. ${t("voiceReport.submitConfirm")}`}
               </button>
             </form>
           )
         ) : (
           /* Ask AI Tab */
           <>
-            <div style={{ fontSize: "0.71rem", color: "var(--aqua)", flexShrink: 0 }}>
+            <div style={{ fontSize: "0.71rem", color: "#5E3F99", flexShrink: 0 }}>
               {t("ai.contextLabel")}: {contextTags.length ? contextTags.join(" • ") : t(`nav.${contextData.currentView || "overview"}`)}
             </div>
             <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingRight: 2 }}>
@@ -1000,24 +1323,44 @@ export default function AIAssistantView({
                     className={`activity-item ${m.role === "user" ? "ai-bubble-user" : "ai-bubble-bot"}`}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 3 }}>
-                      <strong style={{ fontSize: "0.7rem", color: "var(--aqua)" }}>
+                      <strong style={{ fontSize: "0.7rem", color: "#5E3F99" }}>
                         {m.role === "user" ? "You" : "VRISHABHA AI"}
                       </strong>
                       {m.role === "assistant" && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          style={{ padding: "1px 4px" }}
-                          onClick={() => speakText(m.text, m.language)}
-                          aria-label={t("voiceReport.replayVoice")}
-                        >
-                          <Volume2 size={12} />
-                        </button>
+                        <div style={{ display: "flex", gap: 2 }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ padding: "1px 5px" }}
+                            onClick={() => speakText(m.text, m.language)}
+                            aria-label={t("voiceReport.replayVoice")}
+                            title={t("voiceReport.replayVoice")}
+                          >
+                            <Volume2 size={12} />
+                          </button>
+                          {isSpeaking && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: "1px 5px" }}
+                              onClick={stopSpeaking}
+                              aria-label={t("ai.stopSpeaking")}
+                              title={t("ai.stopSpeaking")}
+                            >
+                              <Square size={11} />
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                     <div style={{ fontSize: "0.79rem", whiteSpace: "pre-wrap" }}>{m.text}</div>
                   </div>
                 ))
+              )}
+              {sendingQuery && (
+                <div className="activity-item ai-bubble-bot" style={{ fontSize: "0.76rem", color: "#5E3F99", display: "flex", alignItems: "center", gap: 6 }}>
+                  <Loader2 size={13} /> {t("ai.sending")}
+                </div>
               )}
               <div ref={chatEndRef} />
             </div>
@@ -1027,18 +1370,33 @@ export default function AIAssistantView({
                 e.preventDefault();
                 sendAskQuery(askInput);
               }}
-              style={{ display: "flex", gap: 6, marginTop: 6 }}
+              style={{ display: "flex", alignItems: "flex-end", gap: 6, marginTop: 6 }}
             >
-              <input
-                type="text"
+              <textarea
+                ref={askTextareaRef}
+                rows={2}
                 className="input-control"
-                style={{ padding: "8px 10px", fontSize: "0.8rem" }}
+                style={{ padding: "8px 10px", fontSize: "0.8rem", resize: "vertical", minHeight: 54, flex: 1 }}
                 placeholder={t("ai.placeholder")}
                 value={askInput}
                 onChange={(e) => setAskInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (askInput.trim() && !sendingQuery) {
+                      sendAskQuery(askInput);
+                    }
+                  }
+                }}
               />
-              <button type="submit" className="btn btn-aqua btn-sm" disabled={sendingQuery || !askInput.trim()} aria-label={t("ai.send")}>
-                <Send size={14} />
+              <button
+                type="submit"
+                className="btn btn-aqua btn-sm"
+                style={{ height: 42, padding: "0 12px" }}
+                disabled={sendingQuery || !askInput.trim()}
+                aria-label={t("ai.send")}
+              >
+                {sendingQuery ? <Loader2 size={14} /> : <Send size={14} />}
               </button>
             </form>
           </>
@@ -1046,7 +1404,7 @@ export default function AIAssistantView({
       </div>
 
       {/* Bottom 5-Language Quick Pills */}
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, paddingTop: 6, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, paddingTop: 6, borderTop: "1px solid #DDD3F8" }}>
         {SUPPORTED_LANGS.map((l) => (
           <button
             key={l.code}

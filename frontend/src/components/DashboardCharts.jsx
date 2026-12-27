@@ -2,14 +2,14 @@ import React, { useState } from "react";
 import { Compass } from "lucide-react";
 
 const RISK_COLORS = {
-  low: "#38BDF8",
-  moderate: "#FBBF24",
-  high: "#FB923C",
-  critical: "#F87171",
-  unknown: "#94A3B8",
+  low: "#7653B5",
+  moderate: "#D97706",
+  high: "#EA580C",
+  critical: "#DC2626",
+  unknown: "#68627B",
 };
 
-export function LineTrendChart({ title, subtitle, series, valueKey, unit, stroke = "#A98BFF" }) {
+export function LineTrendChart({ title, subtitle, series, valueKey, unit, stroke = "#7653B5" }) {
   const [hoverIdx, setHoverIdx] = useState(null);
   const items = (series || []).slice(-12);
 
@@ -90,7 +90,7 @@ export function RiskDistributionChart({ riskOverview }) {
         Breakdown across monitored and blind-spot locations
       </p>
 
-      <div style={{ display: "flex", height: 14, borderRadius: 999, overflow: "hidden", background: "#091B22", marginBottom: 16 }}>
+      <div style={{ display: "flex", height: 14, borderRadius: 999, overflow: "hidden", background: "#EAE1FF", marginBottom: 16 }}>
         {buckets.map((b) =>
           b.value > 0 ? (
             <div

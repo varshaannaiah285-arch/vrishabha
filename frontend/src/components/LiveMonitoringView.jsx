@@ -138,7 +138,7 @@ export default function LiveMonitoringView({ drains = [], onDataChanged, onSelec
                       setSelectedId(d.id);
                       if (onSelectDrain) onSelectDrain(d.id);
                     }}
-                    style={{ background: d.id === selectedId ? "rgba(169, 139, 255, 0.14)" : undefined }}
+                    style={{ background: d.id === selectedId ? "#EAE1FF" : undefined }}
                   >
                     <td><strong>{d.id}</strong></td>
                     <td>

@@ -223,7 +223,7 @@ export default function SettingsView({ user, settings, onSettingsSaved, onProfil
       {isAdmin && (
         <div className="glass-card" style={{ padding: 18 }}>
           <h3 style={{ fontSize: "1.04rem", marginBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
-            <Shield size={17} color="#A98BFF" /> {t("settings.adminTitle")}
+            <Shield size={17} color="#7653B5" /> {t("settings.adminTitle")}
           </h3>
           <div className="data-table-wrap">
             <table className="data-table">

@@ -228,7 +228,7 @@ export default function OrgDashboardPage() {
             >
               <Bell size={14} /> {unreadCount}
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout} style={{ color: "#FCA5A5" }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout} style={{ color: "#DC2626" }}>
               <LogOut size={15} /> {t("nav.logout")}
             </button>
           </div>
@@ -271,37 +271,37 @@ export default function OrgDashboardPage() {
             <div className="glass-card metric-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{t("orgDash.statCorridors")}</span>
-                <MapPin size={17} color="#A98BFF" />
+                <MapPin size={17} color="#7653B5" />
               </div>
               <div className="metric-val">{stats.monitoredNodes}</div>
-              <span style={{ fontSize: "0.75rem", color: "var(--mint)" }}>{organisation.zoneFocus}</span>
+              <span style={{ fontSize: "0.75rem", color: "#5E3F99" }}>{organisation.zoneFocus}</span>
             </div>
 
             <div className="glass-card metric-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{t("orgDash.statOperations")}</span>
-                <Activity size={17} color="#B65CFF" />
+                <Activity size={17} color="#5B6EE1" />
               </div>
               <div className="metric-val">{stats.activeOperations}</div>
-              <span style={{ fontSize: "0.75rem", color: "var(--mint)" }}>{t("orgDash.statOperationsSub")}</span>
+              <span style={{ fontSize: "0.75rem", color: "#5E3F99" }}>{t("orgDash.statOperationsSub")}</span>
             </div>
 
             <div className="glass-card metric-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{t("orgDash.statResolved")}</span>
-                <FileCheck2 size={17} color="#38BDF8" />
+                <FileCheck2 size={17} color="#7C3AED" />
               </div>
               <div className="metric-val">{stats.resolvedReports + reports.filter((r) => r.status === "Completed").length}</div>
-              <span style={{ fontSize: "0.75rem", color: "var(--mint)" }}>{t("orgDash.statAvgResp")}: {stats.avgResponseHours}</span>
+              <span style={{ fontSize: "0.75rem", color: "#5E3F99" }}>{t("orgDash.statAvgResp")}: {stats.avgResponseHours}</span>
             </div>
 
             <div className="glass-card metric-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{t("orgDash.statReadiness")}</span>
-                <ShieldCheck size={17} color="#D9BFFF" />
+                <ShieldCheck size={17} color="#7653B5" />
               </div>
               <div className="metric-val">{stats.readinessScore}%</div>
-              <span style={{ fontSize: "0.75rem", color: "var(--mint)" }}>{t("orgDash.statMembers")}: {organisation.memberCount}</span>
+              <span style={{ fontSize: "0.75rem", color: "#5E3F99" }}>{t("orgDash.statMembers")}: {organisation.memberCount}</span>
             </div>
           </div>
 
@@ -319,19 +319,19 @@ export default function OrgDashboardPage() {
                 <div style={{ width: "100%", height: 220 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={organisation.chartSeries}>
-                      <CartesianGrid stroke="rgba(169, 139, 255, 0.14)" strokeDasharray="3 3" />
-                      <XAxis dataKey="label" stroke="#C9BFE6" fontSize={12} />
-                      <YAxis stroke="#C9BFE6" fontSize={12} />
+                      <CartesianGrid stroke="#E5DDFB" strokeDasharray="3 3" />
+                      <XAxis dataKey="label" stroke="#68627B" fontSize={12} />
+                      <YAxis stroke="#68627B" fontSize={12} />
                       <Tooltip
                         contentStyle={{
-                          background: "rgba(22, 13, 52, 0.96)",
-                          border: "1px solid rgba(169, 139, 255, 0.45)",
+                          background: "#FFFFFF",
+                          border: "1px solid #DDD3F8",
                           borderRadius: 10,
-                          color: "#FFFFFF",
+                          color: "#25213A",
                         }}
                       />
-                      <Bar dataKey="reported" name={t("orgDash.chartReported")} fill="#A98BFF" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="cleared" name={t("orgDash.chartCleared")} fill="#B65CFF" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="reported" name={t("orgDash.chartReported")} fill="#5B6EE1" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="cleared" name={t("orgDash.chartCleared")} fill="#7653B5" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -341,7 +341,7 @@ export default function OrgDashboardPage() {
               <div className="glass-card panel-card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                   <h3 style={{ margin: 0, fontSize: "1rem", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <Building2 size={17} color="#B65CFF" /> {t("orgDash.profileTitle")}
+                    <Building2 size={17} color="#7653B5" /> {t("orgDash.profileTitle")}
                   </h3>
                   <span className="badge badge-low">{organisation.registrationCode}</span>
                 </div>
@@ -349,7 +349,7 @@ export default function OrgDashboardPage() {
                 <div style={{ display: "grid", gap: 8, fontSize: "0.85rem", marginBottom: 14 }}>
                   <div className="activity-item" style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ color: "var(--muted)" }}>{t("orgAuth.orgName")}</span>
-                    <strong style={{ color: "#FFFFFF" }}>{organisation.name}</strong>
+                    <strong style={{ color: "#0F172A" }}>{organisation.name}</strong>
                   </div>
                   <div className="activity-item" style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ color: "var(--muted)" }}>{t("orgAuth.orgEmail")}</span>
@@ -483,7 +483,7 @@ export default function OrgDashboardPage() {
               <div className="glass-card panel-card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                   <h3 style={{ margin: 0, fontSize: "1rem", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <Clock size={16} color="#A98BFF" /> {t("orgDash.activitiesTitle")}
+                    <Clock size={16} color="#5B6EE1" /> {t("orgDash.activitiesTitle")}
                   </h3>
                   <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>{activities.length} {t("orgDash.entriesLabel")}</span>
                 </div>
@@ -505,8 +505,8 @@ export default function OrgDashboardPage() {
                   {activities.map((act) => (
                     <div key={act.id} className="activity-item">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                        <strong style={{ fontSize: "0.86rem", color: "#FFFFFF" }}>{act.title}</strong>
-                        <span style={{ fontSize: "0.74rem", color: "var(--mint)" }}>{act.time}</span>
+                        <strong style={{ fontSize: "0.86rem", color: "#25213A" }}>{act.title}</strong>
+                        <span style={{ fontSize: "0.74rem", color: "#5E3F99" }}>{act.time}</span>
                       </div>
                       <p style={{ margin: "4px 0 0", fontSize: "0.8rem", color: "var(--muted)" }}>{act.detail}</p>
                     </div>
@@ -518,7 +518,7 @@ export default function OrgDashboardPage() {
               <div className="glass-card panel-card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                   <h3 style={{ margin: 0, fontSize: "1rem", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <Bell size={16} color="#B65CFF" /> {t("orgDash.notificationsTitle")}
+                    <Bell size={16} color="#7653B5" /> {t("orgDash.notificationsTitle")}
                   </h3>
                   {unreadCount > 0 && (
                     <button type="button" className="btn btn-outline btn-sm" onClick={markAllNotificationsRead}>
@@ -533,14 +533,14 @@ export default function OrgDashboardPage() {
                       key={n.id}
                       className="activity-item"
                       style={{
-                        borderColor: n.unread ? "rgba(182, 92, 255, 0.55)" : "rgba(169, 139, 255, 0.18)",
-                        background: n.unread ? "rgba(72, 32, 128, 0.36)" : "rgba(16, 11, 36, 0.55)",
+                        borderColor: n.unread ? "#C9B5F5" : "#DDD3F8",
+                        background: n.unread ? "#EAE1FF" : "#F6F2FF",
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <span className={`badge badge-${n.severity === "info" ? "low" : n.severity}`}>{n.severity}</span>
-                          <strong style={{ fontSize: "0.86rem", color: "#FFFFFF" }}>{n.title}</strong>
+                          <strong style={{ fontSize: "0.86rem", color: "#0F172A" }}>{n.title}</strong>
                         </div>
                         <span style={{ fontSize: "0.73rem", color: "var(--muted)" }}>{n.time}</span>
                       </div>

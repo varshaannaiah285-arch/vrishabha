@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bell,
   Bot,
+  Camera,
   ChevronDown,
   Droplets,
   Flame,
@@ -15,6 +16,7 @@ import {
   Map as MapIcon,
   Menu,
   MessageSquareWarning,
+  Mic,
   Radio,
   Settings,
   ShieldAlert,
@@ -49,11 +51,11 @@ const NAV_ITEMS = [
 ];
 
 const RISK_COLORS = {
-  low: "#38BDF8",
-  moderate: "#FBBF24",
-  high: "#FB923C",
-  critical: "#F87171",
-  unknown: "#94A3B8",
+  low: "#7653B5",
+  moderate: "#D97706",
+  high: "#EA580C",
+  critical: "#DC2626",
+  unknown: "#68627B",
 };
 
 function CircularRiskRing({ percent = 0, status = "moderate", label }) {
@@ -61,12 +63,12 @@ function CircularRiskRing({ percent = 0, status = "moderate", label }) {
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
   const offset = circumference - (clamped / 100) * circumference;
-  const color = RISK_COLORS[status] || "#A98BFF";
+  const color = RISK_COLORS[status] || "#7653B5";
 
   return (
     <div style={{ position: "relative", width: 128, height: 128, flexShrink: 0 }}>
       <svg width="128" height="128" viewBox="0 0 128 128">
-        <circle cx="64" cy="64" r={radius} fill="none" stroke="rgba(169,139,255,0.22)" strokeWidth="11" />
+        <circle cx="64" cy="64" r={radius} fill="none" stroke="#E5DDFB" strokeWidth="11" />
         <circle
           cx="64"
           cy="64"
@@ -102,6 +104,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [aiMobileOpen, setAiMobileOpen] = useState(false);
+  const [assistantAction, setAssistantAction] = useState({ type: null, seq: 0 });
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [trendWindow, setTrendWindow] = useState("24h");
@@ -130,7 +133,7 @@ export default function DashboardPage() {
       setReports(repData);
       if (userPrefs) {
         setSettings(userPrefs);
-        document.body.setAttribute("data-theme", userPrefs.theme_mode || "dark");
+        document.body.setAttribute("data-theme", userPrefs.theme_mode || "light");
         if (userPrefs.language && userPrefs.language !== i18n.language) {
           await i18n.changeLanguage(userPrefs.language);
         }
@@ -187,12 +190,12 @@ export default function DashboardPage() {
   });
 
   const metricCards = [
-    { label: t("dashboard.metrics.totalDrains"), value: metrics.total_drains ?? "--", desc: t("dashboard.metrics.totalDrainsDesc"), icon: Droplets, accent: "#A98BFF" },
-    { label: t("dashboard.metrics.sensorMonitored"), value: metrics.sensor_monitored ?? "--", desc: t("dashboard.metrics.sensorMonitoredDesc"), icon: Activity, accent: "#38BDF8", simulated: true },
-    { label: t("dashboard.metrics.hotspots"), value: metrics.potential_blockage_hotspots ?? "--", desc: t("dashboard.metrics.hotspotsDesc"), icon: Flame, accent: "#FB923C" },
-    { label: t("dashboard.metrics.highRisk"), value: metrics.high_risk_locations ?? "--", desc: t("dashboard.metrics.highRiskDesc"), icon: ShieldAlert, accent: "#F87171" },
-    { label: t("dashboard.metrics.activeAlerts"), value: metrics.active_alerts ?? "--", desc: t("dashboard.metrics.activeAlertsDesc"), icon: AlertTriangle, accent: "#FBBF24" },
-    { label: t("dashboard.metrics.pendingMaint"), value: metrics.pending_maintenance ?? "--", desc: t("dashboard.metrics.pendingMaintDesc"), icon: Wrench, accent: "#D9BFFF" },
+    { label: t("dashboard.metrics.totalDrains"), value: metrics.total_drains ?? "--", desc: t("dashboard.metrics.totalDrainsDesc"), icon: Droplets, accent: "#7653B5" },
+    { label: t("dashboard.metrics.sensorMonitored"), value: metrics.sensor_monitored ?? "--", desc: t("dashboard.metrics.sensorMonitoredDesc"), icon: Activity, accent: "#5B6EE1", simulated: true },
+    { label: t("dashboard.metrics.hotspots"), value: metrics.potential_blockage_hotspots ?? "--", desc: t("dashboard.metrics.hotspotsDesc"), icon: Flame, accent: "#EA580C" },
+    { label: t("dashboard.metrics.highRisk"), value: metrics.high_risk_locations ?? "--", desc: t("dashboard.metrics.highRiskDesc"), icon: ShieldAlert, accent: "#DC2626" },
+    { label: t("dashboard.metrics.activeAlerts"), value: metrics.active_alerts ?? "--", desc: t("dashboard.metrics.activeAlertsDesc"), icon: AlertTriangle, accent: "#D97706" },
+    { label: t("dashboard.metrics.pendingMaint"), value: metrics.pending_maintenance ?? "--", desc: t("dashboard.metrics.pendingMaintDesc"), icon: Wrench, accent: "#5E3F99" },
   ];
 
   const miniSeries = (charts.telemetry_series || []).slice(trendWindow === "24h" ? -8 : trendWindow === "7d" ? -14 : -20);
@@ -245,9 +248,9 @@ export default function DashboardPage() {
                     <LineChart data={miniSeries}>
                       <XAxis dataKey="drain_id" hide />
                       <YAxis hide />
-                      <Tooltip contentStyle={{ background: "#1B1038", border: "1px solid #A98BFF", borderRadius: 10, fontSize: 11, color: "#FFFFFF" }} />
-                      <Line type="monotone" dataKey="rainfall_mm_hr" name={t("dashboard.rainfallTrend")} stroke="#38BDF8" strokeWidth={2.2} dot={false} />
-                      <Line type="monotone" dataKey="water_level_cm" name={t("dashboard.waterLevelTrend")} stroke="#B65CFF" strokeWidth={2.2} dot={false} />
+                      <Tooltip contentStyle={{ background: "#FFFFFF", border: "1px solid #DDD3F8", borderRadius: 10, fontSize: 11, color: "#25213A" }} />
+                      <Line type="monotone" dataKey="rainfall_mm_hr" name={t("dashboard.rainfallTrend")} stroke="#5B6EE1" strokeWidth={2.2} dot={false} />
+                      <Line type="monotone" dataKey="water_level_cm" name={t("dashboard.waterLevelTrend")} stroke="#7653B5" strokeWidth={2.2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -443,7 +446,7 @@ export default function DashboardPage() {
                     {t(item.labelKey)}
                   </span>
                   {item.id === "alerts" && (metrics.active_alerts || 0) > 0 && (
-                    <span className="pill" style={{ background: "#F87171", color: "#100B24", padding: "1px 6px", fontSize: "0.66rem" }}>
+                    <span className="pill" style={{ background: "#DC2626", color: "#FFFFFF", padding: "1px 6px", fontSize: "0.66rem" }}>
                       {metrics.active_alerts}
                     </span>
                   )}
@@ -455,7 +458,7 @@ export default function DashboardPage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {/* Subtle Bengaluru Vidhana Soudha illustration at bottom of sidebar */}
-          <svg viewBox="0 0 200 48" width="100%" height="44" fill="none" style={{ opacity: 0.48 }} aria-hidden="true">
+          <svg viewBox="0 0 200 48" width="100%" height="44" fill="none" style={{ opacity: 0.45 }} aria-hidden="true">
             <path d="M8 44H192M24 44V28H58V20H82L100 8L118 20H142V28H176V44M70 44V28M130 44V28M100 8V3" stroke="#A98BFF" strokeWidth="1.4" />
           </svg>
           <button className="side-link" style={{ color: "#FECACA" }} onClick={handleLogout}>
@@ -487,9 +490,41 @@ export default function DashboardPage() {
               {t(`common.roles.${profileUser?.role}`, profileUser?.role)}
             </span>
 
-            <button className="btn btn-outline btn-sm ai-mobile-toggle" onClick={() => setAiMobileOpen(true)} aria-label={t("ai.heading")}>
-              <Bot size={15} />
-            </button>
+            <div className="ai-mobile-toggle-group">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => {
+                  setAiMobileOpen(true);
+                  setAssistantAction((prev) => ({ type: "camera", seq: prev.seq + 1 }));
+                }}
+                aria-label={t("voiceReport.takePhoto")}
+                title={t("voiceReport.takePhoto")}
+              >
+                <Camera size={15} color="#7653B5" />
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => {
+                  setAiMobileOpen(true);
+                  setAssistantAction((prev) => ({ type: "mic", seq: prev.seq + 1 }));
+                }}
+                aria-label={t("voiceReport.startRec")}
+                title={t("voiceReport.startRec")}
+              >
+                <Mic size={15} color="#5B6EE1" />
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setAiMobileOpen(true)}
+                aria-label={t("ai.heading")}
+                title={t("ai.heading")}
+              >
+                <Bot size={15} color="#5E3F99" />
+              </button>
+            </div>
 
             <div style={{ position: "relative" }}>
               <button
@@ -559,13 +594,14 @@ export default function DashboardPage() {
         </main>
       </div>
 
-      {/* 3. RIGHT-SIDE PERSISTENT MULTILINGUAL VOICE & AI ASSISTANT */}
+      {/* 3. RIGHT-SIDE PERSISTENT MULTILINGUAL VOICE, CAMERA & AI ASSISTANT */}
       <AIAssistantView
         user={profileUser}
         drains={drains}
         isDocked
         isOpenMobile={aiMobileOpen}
         onCloseMobile={() => setAiMobileOpen(false)}
+        externalAction={assistantAction}
         onReportSubmitted={async (res) => {
           if (res?.report?.id) setSelectedReportId(res.report.id);
           await loadDashboard();

@@ -4,10 +4,10 @@ import { AlertTriangle, CheckCircle2, Plus, Upload, Wrench } from "lucide-react"
 import { dashboardApi } from "../services/api";
 
 const SEV_COLOR = {
-  critical: "#F87171",
-  high: "#FB923C",
-  warning: "#FBBF24",
-  info: "#A98BFF",
+  critical: "#DC2626",
+  high: "#EA580C",
+  warning: "#D97706",
+  info: "#7653B5",
 };
 
 export function AlertsView({ onDataChanged, onSelectAlert = null }) {
@@ -204,7 +204,7 @@ export function MaintenanceView({ drains = [], onDataChanged }) {
       <div className="glass-card" style={{ padding: 16, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div>
           <h2 style={{ fontSize: "1.15rem", display: "flex", alignItems: "center", gap: 8 }}>
-            <Wrench size={18} color="#A98BFF" /> {t("maintenance.title")}
+            <Wrench size={18} color="#7653B5" /> {t("maintenance.title")}
           </h2>
           <p style={{ color: "var(--muted)", fontSize: "0.82rem", margin: "4px 0 0" }}>{t("maintenance.subtitle")}</p>
         </div>

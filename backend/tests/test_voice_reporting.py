@@ -91,20 +91,23 @@ def test_citizen_vs_staff_permissions_multi_image_duplicate_guard_and_followup(c
     operator_headers = _login(client, "operator@vrishabha.city", "Vrishabha@2026")
     admin_headers = _login(client, "admin@vrishabha.city", "Admin@2026")
 
-    # 1. Citizen CANNOT attach photos
-    forbidden_photo = client.post(
+    # 1. Citizen CAN attach photo evidence when submitting a drainage report
+    citizen_photo_rep = client.post(
         "/api/reports",
         headers=citizen_headers,
         data={
             "location_text": "Market Square Gate",
-            "description": "Water accumulating near corner drain",
+            "description": "Water accumulating near corner drain with visible plastic waste",
             "issue_type": "surface_waterlogging",
             "severity_reported": "high",
             "language": "en",
         },
         files={"photo": ("test.png", TINY_PNG, "image/png")},
     )
-    assert forbidden_photo.status_code == 403
+    assert citizen_photo_rep.status_code == 201
+    c_photo_data = citizen_photo_rep.json()["report"]
+    assert c_photo_data["photo_url"] is not None
+    assert len(c_photo_data["image_urls"]) == 1
 
     # 2. Citizen CAN submit voice report in Kannada with audio & GPS coordinates
     kn_transcript = "ನಮ್ಮ ಬೀದಿಯಲ್ಲಿ ನೀರು ತುಂಬಿದೆ, ಚರಂಡಿ ಕಟ್ಟಿದೆ"
@@ -147,8 +150,8 @@ def test_citizen_vs_staff_permissions_multi_image_duplicate_guard_and_followup(c
 
     # 4. Citizen only sees their OWN reports on GET /api/reports
     citizen_list = client.get("/api/reports", headers=citizen_headers).json()
-    assert len(citizen_list) == 1
-    assert citizen_list[0]["id"] == c_data["id"]
+    assert len(citizen_list) == 2
+    assert {item["id"] for item in citizen_list} == {c_photo_data["id"], c_data["id"]}
 
     # 5. Authorised Staff CAN upload multiple photos with OpenCV supporting evidence analysis
     staff_rep = client.post(
@@ -214,3 +217,97 @@ def test_stt_placeholder_env_ignored(client, monkeypatch):
     meta = client.get("/api/assistant/languages")
     assert meta.status_code == 200
     assert meta.json()["speech_backend_configured"] is False
+
+
+def test_reverse_geocode_endpoint_handles_valid_and_invalid_coords(client, monkeypatch):
+    class _FakeResp:
+        status_code = 200
+
+        def json(self):
+            return {
+                "display_name": "Kasturba Road, Shanthala Nagar, Bengaluru, Karnataka",
+                "address": {
+                    "road": "Kasturba Road",
+                    "suburb": "Shanthala Nagar",
+                    "city": "Bengaluru",
+                },
+            }
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, *args, **kwargs):
+            return _FakeResp()
+
+    import app.routers.assistant as assistant_router
+    monkeypatch.setattr(assistant_router.httpx, "AsyncClient", _FakeClient)
+
+    res = client.get("/api/assistant/reverse-geocode?lat=12.9716&lon=77.5946")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["resolved"] is True
+    assert "Kasturba Road" in body["short_label"]
+    assert body["latitude"] == 12.9716
+    assert body["longitude"] == 77.5946
+
+    bad = client.get("/api/assistant/reverse-geocode?lat=999&lon=77.5")
+    assert bad.status_code == 422
+
+
+def test_transcribe_supports_groq_and_gemini_and_reports_missing_keys(client, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    none_res = client.post(
+        "/api/assistant/transcribe",
+        data={"language": "kn"},
+        files={"audio": ("voice.webm", b"DEMO", "audio/webm")},
+    )
+    assert none_res.status_code == 200
+    assert none_res.json()["available"] is False
+    assert "GROQ_API_KEY" in none_res.json()["message"]
+
+    class _FakeSttResp:
+        def __init__(self, text_val):
+            self.status_code = 200
+            self._text = text_val
+
+        def json(self):
+            return {"text": self._text}
+
+    class _FakeSttClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, **kwargs):
+            if "groq.com" in url:
+                return _FakeSttResp("ಚರಂಡಿ ಕಟ್ಟಿದೆ")
+            return _FakeSttResp("")
+
+    import app.routers.assistant as assistant_router
+    monkeypatch.setenv("GROQ_API_KEY", "test_groq_key")
+    monkeypatch.setattr(assistant_router.httpx, "AsyncClient", _FakeSttClient)
+
+    groq_res = client.post(
+        "/api/assistant/transcribe",
+        data={"language": "kn"},
+        files={"audio": ("voice.webm", b"DEMO", "audio/webm")},
+    )
+    assert groq_res.status_code == 200
+    assert groq_res.json()["available"] is True
+    assert groq_res.json()["provider"] == "groq_whisper"
+    assert groq_res.json()["transcript"] == "ಚರಂಡಿ ಕಟ್ಟಿದೆ"

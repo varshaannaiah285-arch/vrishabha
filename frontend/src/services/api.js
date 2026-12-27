@@ -199,6 +199,8 @@ export const dashboardApi = {
       method: "POST",
       body: formData,
     }),
+  reverseGeocode: (lat, lon) =>
+    apiFetch(`/api/assistant/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`),
   getSettings: () => apiFetch("/api/settings"),
   updateSettings: (payload) =>
     apiFetch("/api/settings", {
